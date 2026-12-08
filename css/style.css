@@ -92,6 +92,22 @@ button { cursor: pointer; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
 .foot p { margin: 0; font-size: 12px; color: var(--muted); max-width: 900px; }
 
+/* aufklappbare Bereiche */
+details.card { gap: 0; }
+details.card > summary { cursor: pointer; font-size: 15px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 10px; min-height: 28px; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; flex: none; }
+details.card[open] > summary::before { transform: rotate(45deg); }
+details.card[open] > summary { margin-bottom: 14px; }
+.explain-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 8px 32px; font-size: 14px; color: var(--ink2); }
+.explain-body h3 { font-size: 14px; font-weight: 600; margin: 10px 0 4px; color: var(--ink); }
+.explain-body p { margin: 0 0 6px; }
+.explain-body ol, .explain-body ul { margin: 0 0 6px; padding-left: 20px; }
+.explain-body li { margin-bottom: 3px; }
+.settings-box { margin-top: 12px; }
+.settings-box .params { margin-top: 12px; }
+.settings-box .pgroup { border: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 32px; }
+
 @media (max-width: 640px) {
   .wrap { padding: 20px 14px 36px; }
   h1 { font-size: 26px; }

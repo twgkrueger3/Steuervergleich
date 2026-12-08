@@ -27,6 +27,43 @@
     </div>
   </header>
 
+  <details class="card explain">
+    <summary>Wie funktioniert der Vergleich? Annahmen und Grenzen</summary>
+    <div class="explain-body">
+      <div>
+        <h3>Was verglichen wird</h3>
+        <p>Für einen Gesellschafter A wird das Endvermögen nach Steuern in zwei Strukturen verglichen: GmbH &amp; Co. KG mit Regelbesteuerung und GmbH-Holding mit operativer GmbH. Für jeden Anlagezeitraum T wird angenommen, dass alles, was im Zeitraum zusätzlich aufgebaut wurde, an A ausgeschüttet wird (Vollausschüttung). ΔV = V<sub>Holding</sub> − V<sub>KG</sub>; T* ist das erste Jahr, ab dem die Holding vorn liegt.</p>
+        <h3>Ablauf in jedem Jahr</h3>
+        <ol>
+          <li>Gewinn = Kapitalrendite × eingesetztes Kapital (beide Strukturen starten mit demselben Unternehmen).</li>
+          <li>Steuern: KG mit Einkommensteuer, Gewerbesteuer und § 35 EStG; Holding mit Gewerbe- und Körperschaftsteuer, das GF-Gehalt mindert den Gewinn.</li>
+          <li>Privater Konsum von A, in beiden Strukturen gleich hoch. In der Holding zuerst aus dem Nettogehalt, der Rest über eine Ausschüttung.</li>
+          <li>Kapitalzuführung ins Unternehmen bis q × Kapital, aus den eigenen freien Mitteln der jeweiligen Struktur.</li>
+          <li>Der Rest geht in eine Kapitalmarktanlage: in der KG privat, in der Holding betrieblich.</li>
+        </ol>
+        <h3>Woher der Vorteil der Holding kommt</h3>
+        <p>Einbehaltene Gewinne werden in der GmbH nur mit rund 30 % (ab 2032 rund 25 %) belastet statt mit bis zu 47 % in der KG. Die Ausschüttungsteuer fällt erst am Ende an. Bis dahin arbeitet der gestundete Betrag im Unternehmen oder in der Kapitalmarktanlage. Dagegen stehen die Steuer auf die spätere Ausschüttung, laufende Mehrkosten und Einmalkosten des Wechsels.</p>
+      </div>
+      <div>
+        <h3>Annahmen</h3>
+        <ul>
+          <li>Alle Beträge real, Preisstand 2026; ESt-Tarif 2026 (wahlweise Entwurf 2027) über den ganzen Zeitraum.</li>
+          <li>KSt-Satz nach § 23 Abs. 1 KStG: 15 % bis 2027, dann je 1 Punkt weniger bis 10 % ab 2032.</li>
+          <li>Konstante Kapitalrendite; zugeführtes Kapital verdient die eingestellte Rendite. Keine Fremdfinanzierung.</li>
+          <li>Kapitalmarktanlage: thesaurierender Aktienfonds i. S. d. InvStG mit Vorabpauschale und Teilfreistellung.</li>
+          <li>GF-Gehalt automatisch so gewählt, dass ΔV am Ende am größten ist; je Jahr höchstens 50 % des Gewinns und höchstens 280.000 € (siehe Einstellungen).</li>
+          <li>Ausschüttung an A mit Abgeltungsteuer, wahlweise Teileinkünfteverfahren.</li>
+        </ul>
+        <h3>Nicht enthalten</h3>
+        <ul>
+          <li>Kirchensteuer, Hallenmiete und Gewerbesteuer-Hinzurechnung, § 34a EStG, Verlustjahre, Schwankungen der Renditen.</li>
+          <li>Erbschaft- und Schenkungsteuer sowie ein späterer Verkauf des Unternehmens.</li>
+        </ul>
+        <p class="note">Modellrechnung für eine wissenschaftliche Arbeit, keine Steuerberatung.</p>
+      </div>
+    </div>
+  </details>
+
   <section class="kpis" aria-label="Kennzahlen">
     <div class="card kpi"><span class="k-label">Break-even-Horizont T*</span><span class="k-val" id="kpiT">–</span><span class="k-sub" id="kpiTsub"></span></div>
     <div class="card kpi"><span class="k-label" id="kpiDlabel">ΔV nach 40 Jahren</span><span class="k-val" id="kpiD">–</span><span class="k-sub">nach Einmalkosten, real (Preisstand 2026)</span></div>
@@ -86,6 +123,11 @@
       <button type="button" class="btn" id="reset">Standardwerte</button>
     </div>
     <div class="params" id="params"></div>
+    <details class="card settings-box">
+      <summary>Einstellungen: Gehaltsgrenze des Geschäftsführers</summary>
+      <p class="muted small">Das GF-Gehalt wird jedes Jahr auf höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02) und auf das Höchstgehalt aus dem Fremdvergleich begrenzt. Unterhalb der Gewinnschwelle gilt statt der Halbteilung die Hälfte der Schwelle, höchstens der Gewinn.</p>
+      <div class="params" id="settings"></div>
+    </details>
   </section>
 
   <section class="card">
@@ -103,7 +145,7 @@
   </section>
 
   <footer class="foot">
-    <p>Modell: konstanter ROI auf das eingesetzte Kapital (K₀ = G₀ / ROI), Kapitalzuführung bis q × K aus den freien Mitteln nach Konsum, Rest in eine Kapitalmarktanlage (thesaurierender Aktienfonds i. S. d. InvStG, privat bzw. in der Holding). GF-Gehalt je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung) und höchstens 280.000 €; unter 200.000 € Gewinn wegen des Fremdvergleichs höchstens 100.000 €, maximal der Gewinn. ESt § 32a (2026 bzw. Entwurf ESt-ReformG 2027), Soli mit Freigrenze, § 35 EStG, KSt-Pfad § 23 Abs. 1 KStG (15 % → 10 % ab 2032), § 8b KStG, InvStG-Teilfreistellung und Vorabpauschale. Ohne Kirchensteuer, Hallenmiete, § 34a und Verlustjahre. Keine Steuerberatung.</p>
+    <p>Modellstufe 1 · Erklärung und Annahmen oben unter „Wie funktioniert der Vergleich?“ · keine Steuerberatung</p>
   </footer>
 </main>
 </body>
