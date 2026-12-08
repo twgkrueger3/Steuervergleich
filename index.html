@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steuervergleich · GmbH-Holding vs. GmbH &amp; Co. KG</title>
+<meta name="description" content="Interaktives Dashboard: Vorteil der GmbH-Holding gegenüber der GmbH &amp; Co. KG nach Vollausschüttung über den Anlagezeitraum.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="top">
+    <div class="titles">
+      <p class="eyebrow">Steuervergleich · Modellstufe 1</p>
+      <h1>GmbH-Holding vs. GmbH &amp; Co. KG</h1>
+      <p class="lead">Vorteil der Holding nach Vollausschüttung: ΔV(T) = V<sub>Holding</sub> − V<sub>KG</sub> über den Anlagezeitraum</p>
+    </div>
+    <div class="seg seg-lg" role="group" aria-label="Ansicht">
+      <button type="button" data-view="2D" class="on">2D-Kurve</button>
+      <button type="button" data-view="3D">3D-Fläche</button>
+    </div>
+  </header>
+
+  <section class="kpis" aria-label="Kennzahlen">
+    <div class="card kpi"><span class="k-label">Break-even-Horizont T*</span><span class="k-val" id="kpiT">–</span><span class="k-sub" id="kpiTsub"></span></div>
+    <div class="card kpi"><span class="k-label" id="kpiDlabel">ΔV nach 40 Jahren</span><span class="k-val" id="kpiD">–</span><span class="k-sub">nach Einmalkosten, real (Preisstand 2026)</span></div>
+    <div class="card kpi"><span class="k-label" id="kpiKlabel">Tragbare Einmalkosten</span><span class="k-val" id="kpiK">–</span><span class="k-sub">ΔV vor Einmalkosten, abgezinst auf t₀</span></div>
+    <div class="card kpi"><span class="k-label" id="kpiSlabel">Schwellen-Grenzrendite</span><span class="k-val" id="kpiS">–</span><span class="k-sub">KG · Holding: Rendite vor Steuern auf zusätzliches Kapital, ab der Reinvestieren besser ist als der ETF</span></div>
+  </section>
+
+  <section class="card chart-card">
+    <div class="chart-head">
+      <h2 id="chartTitle">ΔV über den Anlagezeitraum</h2>
+      <div class="legend">
+        <span><i class="sw" style="background:#1F4FC9"></i>Holding vorn</span>
+        <span><i class="sw" style="background:#D0611F"></i>KG vorn</span>
+        <span><i class="dash"></i>Break-even T*</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="ctl">
+        <span class="ctl-label">Y-Achse</span>
+        <div class="seg" role="group" aria-label="Einheit der Y-Achse">
+          <button type="button" data-unit="eur" class="on">in €</button>
+          <button type="button" data-unit="pct">in % von V<sub>KG</sub></button>
+        </div>
+      </div>
+      <div class="ctl">
+        <span class="ctl-label">Skalierung</span>
+        <div class="seg" role="group" aria-label="Skalierung der Y-Achse">
+          <button type="button" data-scale="auto" class="on">automatisch</button>
+          <button type="button" data-scale="fix">fest</button>
+        </div>
+      </div>
+      <div class="ctl" id="fixBox" hidden>
+        <label>Min <input type="number" id="yMin" step="any"></label>
+        <label>Max <input type="number" id="yMax" step="any"></label>
+        <span class="muted" id="yUnit">T€</span>
+        <span class="warn" id="yHint"></span>
+      </div>
+      <div class="ctl" id="extraLines">
+        <label class="chk"><input type="checkbox" id="showTax"> nur Steuereffekt (gleiche Zuführung)</label>
+        <label class="chk"><input type="checkbox" id="showThes"> Holding thesauriert (nachrichtlich)</label>
+      </div>
+    </div>
+
+    <div class="dim3" id="dimBox" hidden>
+      <span class="ctl-label">3. Dimension</span>
+      <div class="chips" id="dimChips" role="group" aria-label="Dritte Dimension wählen"></div>
+    </div>
+
+    <div id="chart" class="chart" role="img" aria-label="Diagramm Delta Kapitalwert"></div>
+    <p class="note" id="warnings"></p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <h2>Parameter</h2>
+      <button type="button" class="btn" id="reset">Standardwerte</button>
+    </div>
+    <div class="params" id="params"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="useTitle">Gewinnverwendung in t₀</h2>
+    <p class="muted small" id="useSub"></p>
+    <div class="bars" id="useBars"></div>
+    <div class="tbl-wrap"><table class="tbl" id="useTable"></table></div>
+    <p class="note">Holding: Steuern = GewSt, KSt und Soli der op. GmbH, ESt und Soli auf das GF-Gehalt, § 8b-Steuer der Holding und Steuer auf die Ausschüttung an A für den Konsum. Anlage = Holding-ETF plus privater ETF aus dem Gehaltsüberschuss. Steuern auf die spätere Vollausschüttung fallen erst bei T an.</p>
+  </section>
+
+  <section class="card">
+    <h2 id="stufenTitle">Vermögen nach Stufen bei T</h2>
+    <p class="muted small">Nach Vollausschüttung; der Konsum ist in beiden Strukturen gleich und kürzt sich heraus.</p>
+    <div class="tbl-wrap"><table class="tbl" id="stufenTable"></table></div>
+  </section>
+
+  <footer class="foot">
+    <p>Modell: konstanter ROI auf das eingesetzte Kapital (K₀ = G₀ / ROI), Kapitalzuführung bis q × K aus den freien Mitteln nach Konsum, Rest in einen thesaurierenden Aktien-ETF (privat bzw. in der Holding). ESt § 32a (2026 bzw. Entwurf ESt-ReformG 2027), Soli mit Freigrenze, § 35 EStG, KSt-Pfad § 23 Abs. 1 KStG (15 % → 10 % ab 2032), § 8b KStG, InvStG-Teilfreistellung und Vorabpauschale. Ohne Kirchensteuer, Hallenmiete, § 34a und Verlustjahre. Keine Steuerberatung.</p>
+  </footer>
+</main>
+</body>
+</html>
