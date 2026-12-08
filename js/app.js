@@ -75,7 +75,7 @@ function buildParams() {
   });
 }
 
-function syncParams() {
+function syncParams(sim) {
   PARAMS.forEach((d) => {
     const row = document.querySelector(`.prow[data-key="${d.key}"]`);
     if (d.opts) {
@@ -83,12 +83,14 @@ function syncParams() {
       return;
     }
     const locked = state.view === '3D' && state.dim === d.key;
+    const auto = !!d.auto && state.p.gfgMode === 'automatisch';
     const rng = row.querySelector('input[type=range]'), val = row.querySelector('.pval'), mxIn = row.querySelector('.pbot input');
     rng.max = effMax(d);
-    rng.value = state.p[d.key];
-    rng.disabled = locked;
-    val.textContent = locked ? '3. Dimension' : fmtVal(d, state.p[d.key]);
-    val.classList.toggle('dim', locked);
+    rng.value = auto && sim.gfgOpt !== null ? Math.min(sim.gfgOpt, effMax(d)) : state.p[d.key];
+    rng.disabled = locked || auto;
+    val.textContent = locked ? '3. Dimension' : auto ? 'auto: ' + fmtVal(d, sim.gfgOpt) : fmtVal(d, state.p[d.key]);
+    val.classList.toggle('dim', locked || auto);
+    if (d.key === 'GfGmax') row.style.opacity = state.p.gfgMode === 'automatisch' ? '' : '0.5';
     if (document.activeElement !== mxIn) mxIn.value = effMax(d);
   });
 }
@@ -189,7 +191,7 @@ function draw3D() {
   const z = [], txt = [];
   let T = [];
   vals.forEach((v) => {
-    const s = simulate(Object.assign({}, state.p, { [d.key]: v }));
+    const s = simulate(Object.assign({}, state.p, d.key === 'GfG' ? { gfgMode: 'manuell' } : {}, { [d.key]: v }));
     T = s.years.map((y) => y.t);
     const row = series(s.years.map((y) => y.dV), s.years.map((y) => y.VK));
     z.push(row);
@@ -232,7 +234,8 @@ const CATS = [
 function drawUse(sim) {
   const det = sim.years[0].detail, G = det.kg.G;
   $('useTitle').textContent = `Gewinnverwendung in t₀ (Jahr 1, ${state.p.start})`;
-  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; Reihenfolge: Steuern, Konsum, Kapitalzuführung bis q × K aus den eigenen freien Mitteln, Rest in den ETF`;
+  const geh = `GF-Gehalt ${nf(Math.round(sim.p.GfG))} € (${state.p.gfgMode === 'automatisch' ? 'automatisch optimiert' : 'manuell'})`;
+  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}; Reihenfolge: Steuern, Konsum, Kapitalzuführung bis q × K aus den eigenen freien Mitteln, Rest in den ETF`;
   const pc = (x) => x / G * 100;
   const bar = (b) => CATS.filter((c) => b[c.k] > 0.5).map((c) =>
     `<div style="width:${Math.max(0, pc(b[c.k])).toFixed(2)}%;background:${c.c};color:${c.fg}" title="${c.label}: ${fmtPct(pc(b[c.k]))}">${pc(b[c.k]) >= 7 ? fmtPct(pc(b[c.k])) : ''}</div>`).join('');
@@ -295,7 +298,7 @@ function render() {
 
   if (window.Plotly) {
     const extra = {
-      tax: state.showTax && p.zuf !== 'gleich (min)' ? simulate(Object.assign({}, p, { zuf: 'gleich (min)' })) : null,
+      tax: state.showTax && p.zuf !== 'gleich (min)' ? simulate(Object.assign({}, p, { zuf: 'gleich (min)', gfgMode: 'manuell', GfG: sim.p.GfG })) : null,
       thes: state.showThes
     };
     lastYr = is3D ? draw3D() : draw2D(sim, extra);
@@ -305,7 +308,7 @@ function render() {
   if (sim.warnH) w.push('Holding: Konsum und laufende Kosten in einzelnen Jahren nicht aus dem Jahresüberschuss gedeckt.');
   if (sim.gehaltGekappt) w.push('GF-Gehalt auf den Gewinn begrenzt.');
   $('warnings').textContent = w.join(' ');
-  syncParams();
+  syncParams(sim);
   drawUse(sim);
   drawStufen(sim);
 }

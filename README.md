@@ -19,6 +19,7 @@ Interaktives Dashboard zur Frage, ab welchem Anlagezeitraum eine GmbH-Holding-St
 | Gewinnverwendung | 1. Steuern, 2. Konsum C, 3. Kapitalzuführung bis q × K aus den eigenen freien Mitteln, 4. Rest in einen thesaurierenden Aktien-ETF |
 | Kapitalzuführung | Standard „je Struktur“: Die Holding führt mehr zu, wenn die freien Mittel der KG die Grenze q kappen (Steuerstundung). Alternativ „gleich (min)“ für einen reinen Steuersatzvergleich. |
 | KG | GewSt mit Freibetrag 24.500 €, ESt § 32a nach der Differenzmethode, § 35 EStG (4,0 × Messbetrag, Höchstbeträge), Soli mit Freigrenze und Milderungszone |
+| GF-Gehalt | Standard „automatisch (optimal)“: konstantes reales Gehalt zwischen 0 und der Angemessenheitsgrenze (Standard 150.000 €), das ΔV bei T_max maximiert. Es wägt die Grenzbelastung des Gehalts (ESt + Soli, inkl. Soli-Milderungszone) gegen Thesaurierung und spätere Ausschüttung ab. Alternativ „manuell“. |
 | Holding | GF-Gehalt als Betriebsausgabe, GewSt, KSt-Pfad § 23 Abs. 1 KStG (15 % bis 2027 → 10 % ab 2032) + Soli, § 8b KStG (5 % mit KSt und GewSt), Konsumlücke über Ausschüttung an A (Abgeltung oder TEV) |
 | ETF | 5 % real, Vorabpauschale (Basiszins × 70 %), Teilfreistellung privat 30 %, Holding 80 % (KSt) / 40 % (GewSt), Einzahlung am Jahresende |
 | Endbetrachtung | Vollausschüttung bei jedem T. KG: zugeführtes Kapital steuerfrei + ETF netto. Holding: (Kapital × (1 − § 8b) + Holding-ETF netto) nach Steuer bei A + privater ETF. Einmalkosten aufgezinst mit der privaten ETF-Rendite nach Steuern. |
