@@ -16,14 +16,14 @@ Interaktives Dashboard zur Frage, ab welchem Anlagezeitraum eine GmbH-Holding-St
 | Baustein | Umsetzung |
 |---|---|
 | Gewinn | konstanter ROI auf das eingesetzte Kapital, K₀ = G₀ / ROI; eigener Parameter ROIₘ für zugeführtes Kapital |
-| Gewinnverwendung | 1. Steuern, 2. Konsum C, 3. Kapitalzuführung bis q × K aus den eigenen freien Mitteln, 4. Rest in einen thesaurierenden Aktien-ETF |
-| Kapitalzuführung | Standard „je Struktur“: Die Holding führt mehr zu, wenn die freien Mittel der KG die Grenze q kappen (Steuerstundung). Alternativ „gleich (min)“ für einen reinen Steuersatzvergleich. |
+| Gewinnverwendung | 1. Steuern, 2. Konsum C, 3. Kapitalzuführung bis q × K aus den eigenen freien Mitteln, 4. Rest in eine Kapitalmarktanlage |
+| Kapitalzuführung | Standard „je Struktur“: Die Holding führt mehr zu, wenn die freien Mittel der KG die Grenze q kappen (Steuerstundung). Alternativ „gleich (min)“ für einen reinen Steuersatzvergleich; der Steuervorteil der Holding fließt dann in ihre Kapitalmarktanlage. |
 | KG | GewSt mit Freibetrag 24.500 €, ESt § 32a nach der Differenzmethode, § 35 EStG (4,0 × Messbetrag, Höchstbeträge), Soli mit Freigrenze und Milderungszone |
-| GF-Gehalt | Standard „automatisch (optimal)“: konstantes reales Gehalt zwischen 0 und der Angemessenheitsgrenze (Standard 150.000 €), das ΔV bei T_max maximiert. Es wägt die Grenzbelastung des Gehalts (ESt + Soli, inkl. Soli-Milderungszone) gegen Thesaurierung und spätere Ausschüttung ab. Alternativ „manuell“. |
+| GF-Gehalt | Standard „automatisch (optimal)“: konstanter realer Zielwert, der ΔV bei T_max maximiert; er wägt die Grenzbelastung des Gehalts (ESt + Soli, inkl. Soli-Milderungszone) gegen Thesaurierung und spätere Ausschüttung ab. Alternativ „manuell“. In beiden Modi wird das Gehalt jedes Jahr auf die Gehaltsgrenze gekappt: höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002 Tz. 17; BFH I R 24/02) und höchstens 280.000 € (Fremdvergleich); unter einem Gewinn von 200.000 € wird die Halbteilung wegen des Fremdvergleichs nicht angewandt, die Grenze ist dann 100.000 €, höchstens der Gewinn. |
 | Holding | GF-Gehalt als Betriebsausgabe, GewSt, KSt-Pfad § 23 Abs. 1 KStG (15 % bis 2027 → 10 % ab 2032) + Soli, § 8b KStG (5 % mit KSt und GewSt), Konsumlücke über Ausschüttung an A (Abgeltung oder TEV) |
-| ETF | 5 % real, Vorabpauschale (Basiszins × 70 %), Teilfreistellung privat 30 %, Holding 80 % (KSt) / 40 % (GewSt), Einzahlung am Jahresende |
-| Endbetrachtung | Vollausschüttung bei jedem T. KG: zugeführtes Kapital steuerfrei + ETF netto. Holding: (Kapital × (1 − § 8b) + Holding-ETF netto) nach Steuer bei A + privater ETF. Einmalkosten aufgezinst mit der privaten ETF-Rendite nach Steuern. |
-| Schwellen-Grenzrendite | Rendite vor Steuern auf zusätzliches Kapital, ab der Reinvestieren besser ist als der ETF derselben Struktur |
+| Kapitalmarktanlage | thesaurierender Aktienfonds i. S. d. InvStG, 5 % real (r_K), Vorabpauschale (Basiszins × 70 %), Teilfreistellung privat 30 %, Holding 80 % (KSt) / 40 % (GewSt), Einzahlung am Jahresende |
+| Endbetrachtung | Vollausschüttung bei jedem T. KG: zugeführtes Kapital steuerfrei + private Kapitalmarktanlage netto. Holding: (Kapital × (1 − § 8b) + Kapitalmarktanlage der Holding netto) nach Steuer bei A + private Kapitalmarktanlage. Einmalkosten aufgezinst mit der Rendite der privaten Kapitalmarktanlage nach Steuern. |
+| Schwellen-Grenzrendite | Rendite vor Steuern auf zusätzliches Kapital, ab der Reinvestieren besser ist als die Kapitalmarktanlage derselben Struktur |
 
 ESt-Tarif 2026: § 32a EStG i. d. F. StFeG. Tarif 2027: Kabinettsentwurf ESt-ReformG 2027 (noch nicht verkündet). Alle Beträge sind real (Preisstand 2026), der Tarif bleibt über den Zeitraum konstant.
 
@@ -45,7 +45,7 @@ tests/model.test.mjs  Prüffälle aus dem Konzept
 npm test
 ```
 
-Geprüft werden unter anderem die ESt-Kontrollwerte (50.000 € → 10.548 €, 300.000 € → 115.529 €), die Grenzbelastung der KG (46,71 %), die Belastung der GmbH bei Thesaurierung (29,83 % / 24,55 %), die Holding inkl. § 8b (30,87 %), die Ausschüttung über die Holding (49,1 % / 45,1 %), die ETF-Steuersätze und die Additivität bei q = 0 und r_etf = 0.
+Geprüft werden unter anderem die ESt-Kontrollwerte (50.000 € → 10.548 €, 300.000 € → 115.529 €), die Grenzbelastung der KG (46,71 %), die Belastung der GmbH bei Thesaurierung (29,83 % / 24,55 %), die Holding inkl. § 8b (30,87 %), die Ausschüttung über die Holding (49,1 % / 45,1 %), die Steuersätze der Kapitalmarktanlage, die Additivität bei q = 0 und r_K = 0 sowie die Gehaltsgrenze.
 
 ## Veröffentlichung über GitHub Pages
 
