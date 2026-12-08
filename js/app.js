@@ -37,12 +37,13 @@ function buildParams() {
   box.innerHTML = ''; settings.innerHTML = '';
   const groups = {};
   PARAMS.forEach((d) => {
-    if (!groups[d.sec]) {
+    const gk = d.set || d.sec;
+    if (!groups[gk]) {
       const g = document.createElement('div');
       g.className = 'pgroup';
-      g.innerHTML = d.sec === 'Einstellungen' ? '' : `<h3>${d.sec}</h3>`;
+      g.innerHTML = `<h3>${gk}</h3>`;
       (d.sec === 'Einstellungen' ? settings : box).appendChild(g);
-      groups[d.sec] = g;
+      groups[gk] = g;
     }
     const row = document.createElement('div');
     row.className = 'prow';
@@ -71,7 +72,7 @@ function buildParams() {
         refresh();
       });
     }
-    groups[d.sec].appendChild(row);
+    groups[gk].appendChild(row);
   });
 }
 

@@ -106,7 +106,7 @@ details.card[open] > summary { margin-bottom: 14px; }
 .explain-body li { margin-bottom: 3px; }
 .settings-box { margin-top: 12px; }
 .settings-box .params { margin-top: 12px; }
-.settings-box .pgroup { border: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 32px; }
+.settings-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 
 @media (max-width: 640px) {
   .wrap { padding: 20px 14px 36px; }

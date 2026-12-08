@@ -139,23 +139,23 @@ export const PARAMS = [
   { key: 'ROI', sec: 'Unternehmen', label: 'Kapitalrendite vor Steuern', sym: 'ROI', min: 1, max: 20, step: 0.5, def: 8, u: 'pct' },
   { key: 'ROIm', sec: 'Unternehmen', label: 'Rendite auf zugeführtes Kapital', sym: 'ROIₘ', min: 0, max: 20, step: 0.5, def: 8, u: 'pct' },
   { key: 'q', sec: 'Unternehmen', label: 'Max. Kapitalzuführung p. a. (von K)', sym: 'q', min: 0, max: 10, step: 0.25, def: 2, u: 'pct' },
-  { key: 'zuf', sec: 'Unternehmen', label: 'Kapitalzuführung', opts: ['je Struktur', 'gleich (min)'], def: 'je Struktur' },
   { key: 'H', sec: 'Unternehmen', label: 'Hebesatz', sym: 'H', min: 200, max: 600, step: 10, def: 400, u: 'pct' },
   { key: 'C', sec: 'Privat', label: 'Konsum von A (netto)', sym: 'C', min: 0, max: 200000, step: 5000, def: 60000, u: 'eur' },
   { key: 'gfgMode', sec: 'Privat', label: 'GF-Gehalt (nur Holding)', opts: ['automatisch', 'manuell'], optLabels: ['automatisch (optimal)', 'manuell'], def: 'automatisch' },
   { key: 'GfG', sec: 'Privat', label: 'GF-Gehalt manuell', sym: 'GfG', min: 0, max: 300000, step: 5000, def: 70000, u: 'eur', auto: true },
-  { key: 'GfGmax', sec: 'Einstellungen', label: 'Höchstgehalt GF (Fremdvergleich)', sym: '', min: 0, max: 400000, step: 5000, def: 280000, u: 'eur', no3d: true },
-  { key: 'htGrenze', sec: 'Einstellungen', label: 'Halbteilung (Gehalt ≤ 50 % des Gewinns) ab Gewinn von', sym: '', min: 0, max: 500000, step: 10000, def: 200000, u: 'eur', no3d: true },
   { key: 'zvE', sec: 'Privat', label: 'Übriges zvE von A', sym: '', min: 0, max: 300000, step: 5000, def: 0, u: 'eur' },
   { key: 'ver', sec: 'Privat', label: 'Veranlagung', opts: ['Einzel', 'Zusammen'], def: 'Einzel' },
   { key: 'retf', sec: 'Anlage und Steuern', label: 'Rendite Kapitalmarktanlage real vor Steuern', sym: 'r_K', min: 0, max: 10, step: 0.25, def: 5, u: 'pct' },
-  { key: 'iB', sec: 'Anlage und Steuern', label: 'Basiszins Vorabpauschale', sym: 'i_B', min: 0, max: 5, step: 0.1, def: 3.2, u: 'pct' },
-  { key: 'start', sec: 'Anlage und Steuern', label: 'Startjahr t₀', sym: '', min: 2026, max: 2035, step: 1, def: 2027, u: 'yr' },
   { key: 'tarif', sec: 'Anlage und Steuern', label: 'ESt-Tarif', opts: ['2026', '2027'], optLabels: ['2026', 'Entwurf 2027'], def: '2026' },
   { key: 'aus', sec: 'Anlage und Steuern', label: 'Ausschüttung an A', opts: ['Abgeltung', 'TEV'], def: 'Abgeltung' },
   { key: 'KE', sec: 'Kosten und Darstellung', label: 'Einmalkosten des Wechsels', sym: 'K_E', min: 0, max: 500000, step: 5000, def: 0, u: 'eur' },
   { key: 'Klfd', sec: 'Kosten und Darstellung', label: 'Laufende Mehrkosten Holding', sym: 'K_lfd', min: 0, max: 30000, step: 1000, def: 5000, u: 'eur' },
-  { key: 'Tmax', sec: 'Kosten und Darstellung', label: 'Anlagezeitraum bis', sym: 'T_max', min: 5, max: 40, step: 1, def: 40, u: 'yr', no3d: true }
+  { key: 'Tmax', sec: 'Kosten und Darstellung', label: 'Anlagezeitraum bis', sym: 'T_max', min: 5, max: 40, step: 1, def: 40, u: 'yr', no3d: true },
+  { key: 'zuf', sec: 'Einstellungen', set: 'Kapitalzuführung', label: 'Kapitalzuführung', opts: ['je Struktur', 'gleich (min)'], def: 'je Struktur' },
+  { key: 'GfGmax', sec: 'Einstellungen', set: 'Gehaltsgrenze GF', label: 'Höchstgehalt GF (Fremdvergleich)', sym: '', min: 0, max: 400000, step: 5000, def: 280000, u: 'eur', no3d: true },
+  { key: 'htGrenze', sec: 'Einstellungen', set: 'Gehaltsgrenze GF', label: 'Halbteilung (Gehalt ≤ 50 % des Gewinns) ab Gewinn von', sym: '', min: 0, max: 500000, step: 10000, def: 200000, u: 'eur', no3d: true },
+  { key: 'iB', sec: 'Einstellungen', set: 'Kapitalmarktanlage und Zeitraum', label: 'Basiszins Vorabpauschale', sym: 'i_B', min: 0, max: 5, step: 0.1, def: 3.2, u: 'pct' },
+  { key: 'start', sec: 'Einstellungen', set: 'Kapitalmarktanlage und Zeitraum', label: 'Startjahr t₀', sym: '', min: 2026, max: 2035, step: 1, def: 2027, u: 'yr' }
 ];
 
 export function defaults() {
