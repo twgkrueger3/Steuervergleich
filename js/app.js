@@ -200,23 +200,28 @@ function draw3D() {
   const flat = z.flat();
   const yr = yRange(flat);
   const zc = yr.fixed ? z.map((r) => r.map((x) => Math.max(yr.range[0], Math.min(yr.range[1], x)))) : z;
-  const lim = Math.max(Math.abs(Math.min(...flat)), Math.abs(Math.max(...flat))) || 1;
+  // Farbskala mit Farbkante bei ΔV = 0: negative Werte orange (KG vorn), positive blau (Holding vorn)
+  const zlo = Math.min(...zc.flat()), zhi = Math.max(...zc.flat());
+  const f0 = zhi <= 0 ? 1 : zlo >= 0 ? 0 : -zlo / (zhi - zlo);
+  const scale = f0 <= 0 ? [[0, '#DCE6FA'], [1, '#1F4FC9']]
+    : f0 >= 1 ? [[0, '#B4510F'], [1, '#F7CFB4']]
+    : [[0, '#B4510F'], [f0, '#F7CFB4'], [f0, '#DCE6FA'], [1, '#1F4FC9']];
   const tk = ticks(yr.range[0], yr.range[1]);
   const traces = [
-    { type: 'surface', x: T, y: vals, z: zc, text: txt, hoverinfo: 'text', cmin: -lim, cmax: lim, cmid: 0,
-      colorscale: [[0, '#D0611F'], [0.5, '#F4F5F7'], [1, '#1F4FC9']], showscale: false,
+    { type: 'surface', x: T, y: vals, z: zc, text: txt, hoverinfo: 'text', cmin: zlo, cmax: zhi === zlo ? zlo + 1 : zhi,
+      colorscale: scale, showscale: false,
       contours: { z: { show: true, start: 0, end: 0, size: 1, color: C.ink, width: 3 } } },
-    { type: 'surface', x: [T[0], T[T.length - 1]], y: [vals[0], vals[n - 1]], z: [[0, 0], [0, 0]], opacity: 0.18,
+    { type: 'surface', x: [T[0], T[T.length - 1]], y: [vals[0], vals[n - 1]], z: [[0, 0], [0, 0]], opacity: 0.08,
       colorscale: [[0, '#8A909B'], [1, '#8A909B']], showscale: false, hoverinfo: 'skip' }
   ];
-  const ax = (title) => ({ title: { text: title, font: { size: 12, color: '#444A55' } }, gridcolor: '#DDE1E7', backgroundcolor: 'rgba(0,0,0,0)', showbackground: false });
+  const ax = (title) => ({ title: { text: title, font: { size: 12, color: '#444A55' } }, gridcolor: '#DDE1E7', backgroundcolor: 'rgba(0,0,0,0)', showbackground: false, showspikes: false });
   const layout = Object.assign(baseLayout(), {
     margin: { l: 0, r: 0, t: 10, b: 0 }, hovermode: 'closest',
     scene: {
       xaxis: Object.assign(ax('Jahre nach t₀'), { dtick: 5 }),
       yaxis: Object.assign(ax(d.label), { ticksuffix: d.u === 'pct' ? ' %' : '' }),
       zaxis: Object.assign(ax(state.unit === 'pct' ? 'ΔV in % von V KG' : 'ΔV'), { range: yr.range, tickmode: 'array', tickvals: tk.tickvals, ticktext: tk.ticktext }),
-      camera: { eye: { x: -1.45, y: -1.6, z: 0.85 } }, aspectmode: 'manual', aspectratio: { x: 1.5, y: 1, z: 0.75 }
+      camera: { eye: { x: -1.5, y: -1.65, z: 0.45 } }, aspectmode: 'manual', aspectratio: { x: 1.5, y: 1, z: 0.9 }
     }
   });
   Plotly.react('chart', traces, layout, plotCfg);
