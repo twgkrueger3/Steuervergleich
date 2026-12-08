@@ -88,9 +88,9 @@ function syncParams(sim) {
     rng.max = effMax(d);
     rng.value = auto && sim.gfgOpt !== null ? Math.min(sim.gfgOpt, effMax(d)) : state.p[d.key];
     rng.disabled = locked || auto;
-    val.textContent = locked ? '3. Dimension' : auto ? 'auto: ' + fmtVal(d, sim.gfgOpt) : fmtVal(d, state.p[d.key]);
+    const spanne = sim.gehMax - sim.gehMin > 1 ? `${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€` : fmtVal(d, sim.gehMax);
+    val.textContent = locked ? '3. Dimension' : auto ? 'auto: ' + spanne : (d.auto && sim.gehaltGekappt ? fmtVal(d, state.p[d.key]) + ' → ' + spanne : fmtVal(d, state.p[d.key]));
     val.classList.toggle('dim', locked || auto);
-    if (d.key === 'GfGmax') row.style.opacity = state.p.gfgMode === 'automatisch' ? '' : '0.5';
     if (document.activeElement !== mxIn) mxIn.value = effMax(d);
   });
 }
@@ -233,14 +233,14 @@ const CATS = [
   { k: 'steuern', label: 'Steuern', c: '#4B5160', fg: '#fff' },
   { k: 'konsum', label: 'Privater Konsum', c: '#F2B84B', fg: '#15171C' },
   { k: 'zufuehrung', label: 'Kapitalzuführung Unternehmen', c: '#9DB8F2', fg: '#15171C' },
-  { k: 'anlage', label: 'Anlage im ETF (gesichert)', c: '#1F4FC9', fg: '#fff' },
+  { k: 'anlage', label: 'Kapitalmarktanlage', c: '#1F4FC9', fg: '#fff' },
   { k: 'kosten', label: 'Laufende Mehrkosten Holding', c: '#D0611F', fg: '#fff' }
 ];
 function drawUse(sim) {
   const det = sim.years[0].detail, G = det.kg.G;
   $('useTitle').textContent = `Gewinnverwendung in t₀ (Jahr 1, ${state.p.start})`;
-  const geh = `GF-Gehalt ${nf(Math.round(sim.p.GfG))} € (${state.p.gfgMode === 'automatisch' ? 'automatisch optimiert' : 'manuell'})`;
-  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}; Reihenfolge: Steuern, Konsum, Kapitalzuführung bis q × K aus den eigenen freien Mitteln, Rest in den ETF`;
+  const geh = `GF-Gehalt ${nf(Math.round(det.geh))} € (${state.p.gfgMode === 'automatisch' ? 'automatisch optimiert' : 'manuell'})`;
+  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}; Reihenfolge: Steuern, Konsum, Kapitalzuführung bis q × K aus den eigenen freien Mitteln, Rest in die Kapitalmarktanlage`;
   const pc = (x) => x / G * 100;
   const bar = (b) => CATS.filter((c) => b[c.k] > 0.5).map((c) =>
     `<div style="width:${Math.max(0, pc(b[c.k])).toFixed(2)}%;background:${c.c};color:${c.fg}" title="${c.label}: ${fmtPct(pc(b[c.k]))}">${pc(b[c.k]) >= 7 ? fmtPct(pc(b[c.k])) : ''}</div>`).join('');
@@ -258,7 +258,7 @@ function drawStufen(sim) {
   $('stufenTitle').textContent = `Vermögen nach Stufen bei T = ${y.t} (${y.jahr})`;
   const rows = [
     ['Gebunden im Unternehmen (zugeführtes Kapital)', y.gebundenK, y.gebundenH],
-    ['Gesichert im ETF (netto nach Verkauf)', y.gesichertK, y.gesichertH]
+    ['Kapitalmarktanlage (netto nach Verkauf)', y.gesichertK, y.gesichertH]
   ];
   $('stufenTable').innerHTML = `<thead><tr><th>Stufe</th><th>KG</th><th>Holding (vor Ausschüttung an A)</th></tr></thead><tbody>` +
     rows.map((r) => `<tr><td>${r[0]}</td><td>${fmtEur(r[1])}</td><td>${fmtEur(r[2])}</td></tr>`).join('') +
@@ -311,7 +311,7 @@ function render() {
   const w = [];
   if (sim.warnK) w.push('KG: Konsum in einzelnen Jahren nicht aus dem Gewinn nach Steuern gedeckt.');
   if (sim.warnH) w.push('Holding: Konsum und laufende Kosten in einzelnen Jahren nicht aus dem Jahresüberschuss gedeckt.');
-  if (sim.gehaltGekappt) w.push('GF-Gehalt auf den Gewinn begrenzt.');
+  if (sim.gehaltGekappt) w.push(`GF-Gehalt in einzelnen Jahren auf die Gehaltsgrenze gekappt (${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€).`);
   $('warnings').textContent = w.join(' ');
   syncParams(sim);
   drawUse(sim);
