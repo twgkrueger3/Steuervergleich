@@ -1,0 +1,10 @@
+{
+  "name": "steuervergleich",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dashboard: GmbH & Co. KG vs. GmbH-Holding – Vergleich des Endvermögens nach Vollausschüttung",
+  "scripts": {
+    "test": "node --test tests/model.test.mjs"
+  }
+}
