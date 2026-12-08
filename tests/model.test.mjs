@@ -1,7 +1,7 @@
 // Prüffälle aus dem Konzept (Abschnitt Validierung). Ausführen: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding } from '../js/model.js';
+import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG } from '../js/model.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b} (± ${tol})`);
 const p0 = defaults();
@@ -53,7 +53,7 @@ test('ETF-Steuersätze: privat 18,46 %, Holding 11,57 % (2027) → 10,51 % (ab 2
 });
 
 test('Fall 8: Additivität bei q = 0 und r_etf = 0', () => {
-  const base = { q: 0, retf: 0, KE: 0, aus: 'Abgeltung', Tmax: 10 };
+  const base = { q: 0, retf: 0, KE: 0, aus: 'Abgeltung', Tmax: 10, gfgMode: 'manuell' };
   const lang = simulate(base).years;
   let summe = 0;
   for (let j = 0; j < 10; j++) summe += simulate(Object.assign({}, base, { Tmax: 1, start: 2027 + j })).years[0].dV;
@@ -93,4 +93,23 @@ test('Fall 7: ETF 5 % real, 10 Jahre, mit Vorabpauschale ≈ 4,16 % privat / 4,5
   near(privat, 0.0416, 0.001, 'privat');
   near(holding, 0.0452, 0.001, 'Holding');
   assert.ok(schwellenRendite({}, 10).h < schwellenRendite({}, 10).kg);
+});
+
+test('GF-Gehalt automatisch: mindestens so gut wie jedes Gehalt im Raster und innerhalb der Obergrenze', () => {
+  const auto = simulate({});
+  assert.ok(auto.gfgOpt >= 0 && auto.gfgOpt <= 150000, `GfG ${auto.gfgOpt}`);
+  const dvAuto = auto.years[39].dV;
+  for (const g of [0, 30000, 50000, 70000, 90000, 120000, 150000]) {
+    const dv = simulate({ gfgMode: 'manuell', GfG: g }).years[39].dV;
+    assert.ok(dvAuto >= dv - 1, `GfG ${g}: ${dv} > automatisch ${dvAuto}`);
+  }
+});
+
+test('GF-Gehalt automatisch: Obergrenze und Gewinn begrenzen das Gehalt', () => {
+  assert.ok(optimalGfG({ GfGmax: 40000 }) <= 40000);
+  assert.ok(optimalGfG({ G0: 50000, GfGmax: 300000 }) <= 50000);
+});
+
+test('GF-Gehalt automatisch: höherer Konsum führt nicht zu niedrigerem Gehalt', () => {
+  assert.ok(optimalGfG({ C: 120000 }) >= optimalGfG({ C: 40000 }));
 });

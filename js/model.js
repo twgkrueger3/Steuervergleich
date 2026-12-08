@@ -142,7 +142,9 @@ export const PARAMS = [
   { key: 'zuf', sec: 'Unternehmen', label: 'Kapitalzuführung', opts: ['je Struktur', 'gleich (min)'], def: 'je Struktur' },
   { key: 'H', sec: 'Unternehmen', label: 'Hebesatz', sym: 'H', min: 200, max: 600, step: 10, def: 400, u: 'pct' },
   { key: 'C', sec: 'Privat', label: 'Konsum von A (netto)', sym: 'C', min: 0, max: 200000, step: 5000, def: 60000, u: 'eur' },
-  { key: 'GfG', sec: 'Privat', label: 'GF-Gehalt (nur Holding)', sym: 'GfG', min: 0, max: 250000, step: 5000, def: 70000, u: 'eur' },
+  { key: 'gfgMode', sec: 'Privat', label: 'GF-Gehalt (nur Holding)', opts: ['automatisch', 'manuell'], optLabels: ['automatisch (optimal)', 'manuell'], def: 'automatisch' },
+  { key: 'GfG', sec: 'Privat', label: 'GF-Gehalt manuell', sym: 'GfG', min: 0, max: 250000, step: 5000, def: 70000, u: 'eur', auto: true },
+  { key: 'GfGmax', sec: 'Privat', label: 'Obergrenze GF-Gehalt (angemessen)', sym: '', min: 0, max: 300000, step: 5000, def: 150000, u: 'eur' },
   { key: 'zvE', sec: 'Privat', label: 'Übriges zvE von A', sym: '', min: 0, max: 300000, step: 5000, def: 0, u: 'eur' },
   { key: 'ver', sec: 'Privat', label: 'Veranlagung', opts: ['Einzel', 'Zusammen'], def: 'Einzel' },
   { key: 'retf', sec: 'Anlage und Steuern', label: 'ETF-Rendite real vor Steuern', sym: 'r_etf', min: 0, max: 10, step: 0.25, def: 5, u: 'pct' },
@@ -170,6 +172,11 @@ export function defaults() {
  */
 export function simulate(pIn) {
   const p = Object.assign(defaults(), pIn);
+  let gfgOpt = null;
+  if (p.gfgMode === 'automatisch') {
+    gfgOpt = optimalGfG(p);
+    p.GfG = gfgOpt;
+  }
   const roi = p.ROI / 100, roiM = p.ROIm / 100, q = p.q / 100, r = p.retf / 100, iB = p.iB / 100;
   const sep = p.zuf !== 'gleich (min)';
   const K0 = p.G0 / roi;
@@ -247,7 +254,26 @@ export function simulate(pIn) {
       } : null
     });
   }
-  return { p, years, K0, rNet, warnK, warnH, gehaltGekappt };
+  return { p, years, K0, rNet, warnK, warnH, gehaltGekappt, gfgOpt };
+}
+
+/**
+ * Optimales GF-Gehalt: konstantes reales Gehalt zwischen 0 und der Angemessenheitsgrenze,
+ * das ΔV bei T_max maximiert (Raster 5.000 €, danach 1.000 € um das beste Raster-Gehalt).
+ * Es vergleicht damit die Grenzbelastung des Gehalts (ESt + Soli) mit Thesaurierung und
+ * späterer Ausschüttung, einschließlich Stundungseffekt und KSt-Pfad.
+ */
+export function optimalGfG(pIn) {
+  const p = Object.assign(defaults(), pIn, { gfgMode: 'manuell' });
+  const cap = Math.max(0, Math.min(p.GfGmax, p.G0));
+  const wert = (g) => { const y = simulate(Object.assign({}, p, { GfG: g })).years; return y[y.length - 1].dV; };
+  let best = 0, bestV = -Infinity;
+  const pruefe = (g) => { g = Math.max(0, Math.min(cap, g)); const v = wert(g); if (v > bestV + 1e-6) { bestV = v; best = g; } };
+  for (let g = 0; g <= cap; g += 5000) pruefe(g);
+  pruefe(cap);
+  const grob = best;
+  for (let g = grob - 4000; g <= grob + 4000; g += 1000) pruefe(g);
+  return best;
 }
 
 /** Erstes T mit ΔV ≥ 0 (Break-even). null = nie. */
