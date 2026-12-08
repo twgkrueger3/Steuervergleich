@@ -117,6 +117,7 @@ details.card[open] > summary { margin-bottom: 14px; }
 .drawer-backdrop[hidden] { display: none; }
 .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: var(--card); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.08); z-index: 50; padding: 20px 22px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
 .drawer.open { transform: none; visibility: visible; }
+.drawer[hidden] { display: none; }
 .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .drawer-head h2 { font-size: 19px; }
 .drawer-body { display: flex; flex-direction: column; }

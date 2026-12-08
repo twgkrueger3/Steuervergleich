@@ -1,4 +1,4 @@
-import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js';
+import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261208c';
 
 const C = { blue: '#1F4FC9', orange: '#D0611F', ink: '#15171C', muted: '#5A606B', grid: '#E6E9EE' };
 const state = {
@@ -354,15 +354,26 @@ function init() {
   $('showThes').addEventListener('change', (e) => { state.showThes = e.target.checked; refresh(); });
   $('reset').addEventListener('click', () => { state.p = defaults(); state.mx = {}; refresh(); });
   const drawer = $('more'), back = $('moreBackdrop'), opener = $('openMore');
+  let timer = null;
+  const isOpen = () => !drawer.hidden && drawer.classList.contains('open');
   const setOpen = (on) => {
-    drawer.classList.toggle('open', on); back.hidden = !on;
-    drawer.setAttribute('aria-hidden', String(!on)); opener.setAttribute('aria-expanded', String(on));
-    if (on) $('closeMore').focus(); else opener.focus();
+    clearTimeout(timer);
+    back.hidden = !on;
+    opener.setAttribute('aria-expanded', String(on));
+    if (on) {
+      drawer.hidden = false;
+      requestAnimationFrame(() => requestAnimationFrame(() => drawer.classList.add('open')));
+      $('closeMore').focus();
+    } else {
+      drawer.classList.remove('open');
+      timer = setTimeout(() => { drawer.hidden = true; }, 220);
+      opener.focus();
+    }
   };
-  opener.addEventListener('click', () => setOpen(!drawer.classList.contains('open')));
+  opener.addEventListener('click', () => setOpen(!isOpen()));
   $('closeMore').addEventListener('click', () => setOpen(false));
   back.addEventListener('click', () => setOpen(false));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) setOpen(false); });
   render();
   if (!window.Plotly) {
     const s = document.querySelector('script[src*="plotly"]');
