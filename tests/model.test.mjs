@@ -1,7 +1,7 @@
 // Prüffälle aus dem Konzept (Abschnitt Validierung). Ausführen: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG } from '../js/model.js';
+import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG, gehaltsGrenze } from '../js/model.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b} (± ${tol})`);
 const p0 = defaults();
@@ -46,13 +46,13 @@ test('Fall 5: Ausschüttung direkt ohne Holding ≈ 48,33 % (2027)', () => {
   near(1 - (1 - s) * (1 - KONST.abgeltung), 0.4833, 0.0005, 'direkt');
 });
 
-test('ETF-Steuersätze: privat 18,46 %, Holding 11,57 % (2027) → 10,51 % (ab 2032)', () => {
+test('Steuersätze Kapitalmarktanlage: privat 18,46 %, Holding 11,57 % (2027) → 10,51 % (ab 2032)', () => {
   near(SATZ_ETF_PRIVAT, 0.18463, 1e-4, 'privat');
   near(satzEtfHolding(2027, 400), 0.1157, 1e-4, 'Holding 2027');
   near(satzEtfHolding(2032, 400), 0.1051, 1e-4, 'Holding 2032');
 });
 
-test('Fall 8: Additivität bei q = 0 und r_etf = 0', () => {
+test('Fall 8: Additivität bei q = 0 und r_K = 0', () => {
   const base = { q: 0, retf: 0, KE: 0, aus: 'Abgeltung', Tmax: 10, gfgMode: 'manuell' };
   const lang = simulate(base).years;
   let summe = 0;
@@ -83,7 +83,7 @@ test('Standardfall liefert einen Break-even innerhalb von 40 Jahren', () => {
   assert.ok(T !== null && T > 1 && T < 40, `T* = ${T}`);
 });
 
-test('Fall 7: ETF 5 % real, 10 Jahre, mit Vorabpauschale ≈ 4,16 % privat / 4,52 % Holding (± 0,1 Pp.)', async () => {
+test('Fall 7: Kapitalmarktanlage 5 % real, 10 Jahre, mit Vorabpauschale ≈ 4,16 % privat / 4,52 % Holding (± 0,1 Pp.)', async () => {
   const { schwellenRendite } = await import('../js/model.js');
   // Über die Schwellenrendite-Hilfsrechnung nicht prüfbar – deshalb direkt: 1 € Einmalanlage
   const r = 0.05, iB = 0.032;
@@ -97,7 +97,7 @@ test('Fall 7: ETF 5 % real, 10 Jahre, mit Vorabpauschale ≈ 4,16 % privat / 4,5
 
 test('GF-Gehalt automatisch: mindestens so gut wie jedes Gehalt im Raster und innerhalb der Obergrenze', () => {
   const auto = simulate({});
-  assert.ok(auto.gfgOpt >= 0 && auto.gfgOpt <= 150000, `GfG ${auto.gfgOpt}`);
+  assert.ok(auto.gfgOpt >= 0 && auto.gfgOpt <= 280000, `GfG ${auto.gfgOpt}`);
   const dvAuto = auto.years[39].dV;
   for (const g of [0, 30000, 50000, 70000, 90000, 120000, 150000]) {
     const dv = simulate({ gfgMode: 'manuell', GfG: g }).years[39].dV;
@@ -105,9 +105,22 @@ test('GF-Gehalt automatisch: mindestens so gut wie jedes Gehalt im Raster und in
   }
 });
 
-test('GF-Gehalt automatisch: Obergrenze und Gewinn begrenzen das Gehalt', () => {
+test('GF-Gehalt automatisch: Höchstgehalt und Gewinn begrenzen das Gehalt in jedem Jahr', () => {
   assert.ok(optimalGfG({ GfGmax: 40000 }) <= 40000);
-  assert.ok(optimalGfG({ G0: 50000, GfGmax: 300000 }) <= 50000);
+  for (const o of [{ G0: 50000 }, { G0: 150000 }, { G0: 300000, gfgMode: 'manuell', GfG: 300000 }, { G0: 900000, gfgMode: 'manuell', GfG: 400000 }]) {
+    const s = simulate(o);
+    for (const y of s.years) assert.ok(y.geh <= gehaltsGrenze(y.GH, s.p) + 1e-6, `Jahr ${y.t}: ${y.geh} > ${gehaltsGrenze(y.GH, s.p)}`);
+  }
+});
+
+test('Gehaltsgrenze: 50 % des Gewinns, höchstens 280 T€, unter 200 T€ Gewinn Fremdvergleich 100 T€ (höchstens Gewinn)', () => {
+  const p = defaults();
+  assert.equal(gehaltsGrenze(300000, p), 150000);
+  assert.equal(gehaltsGrenze(1000000, p), 280000);
+  assert.equal(gehaltsGrenze(200000, p), 100000);
+  assert.equal(gehaltsGrenze(150000, p), 100000);
+  assert.equal(gehaltsGrenze(60000, p), 60000);
+  assert.equal(gehaltsGrenze(0, p), 0);
 });
 
 test('GF-Gehalt automatisch: höherer Konsum führt nicht zu niedrigerem Gehalt', () => {

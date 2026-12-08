@@ -117,7 +117,7 @@ function steuerSchluss(D, basis, p) {
   return estSoliDiff(basis, KONST.tevAnteil * D, p);
 }
 
-// ETF-Konto: thesaurierender Aktien-ETF mit Vorabpauschale, Einzahlung zum Jahresende
+// Kapitalmarktanlage: thesaurierender Aktienfonds i. S. d. InvStG mit Vorabpauschale, Einzahlung zum Jahresende
 const neuesDepot = () => ({ W: 0, AK: 0, VAP: 0 });
 function depotJahr(d, r, iB, satz, einzahlung) {
   const zuwachs = d.W * r;
@@ -143,11 +143,12 @@ export const PARAMS = [
   { key: 'H', sec: 'Unternehmen', label: 'Hebesatz', sym: 'H', min: 200, max: 600, step: 10, def: 400, u: 'pct' },
   { key: 'C', sec: 'Privat', label: 'Konsum von A (netto)', sym: 'C', min: 0, max: 200000, step: 5000, def: 60000, u: 'eur' },
   { key: 'gfgMode', sec: 'Privat', label: 'GF-Gehalt (nur Holding)', opts: ['automatisch', 'manuell'], optLabels: ['automatisch (optimal)', 'manuell'], def: 'automatisch' },
-  { key: 'GfG', sec: 'Privat', label: 'GF-Gehalt manuell', sym: 'GfG', min: 0, max: 250000, step: 5000, def: 70000, u: 'eur', auto: true },
-  { key: 'GfGmax', sec: 'Privat', label: 'Obergrenze GF-Gehalt (angemessen)', sym: '', min: 0, max: 300000, step: 5000, def: 150000, u: 'eur' },
+  { key: 'GfG', sec: 'Privat', label: 'GF-Gehalt manuell', sym: 'GfG', min: 0, max: 300000, step: 5000, def: 70000, u: 'eur', auto: true },
+  { key: 'GfGmax', sec: 'Privat', label: 'Höchstgehalt (Fremdvergleich)', sym: '', min: 0, max: 400000, step: 5000, def: 280000, u: 'eur' },
+  { key: 'htGrenze', sec: 'Privat', label: 'Halbteilung ab Gewinn von', sym: '', min: 0, max: 500000, step: 10000, def: 200000, u: 'eur' },
   { key: 'zvE', sec: 'Privat', label: 'Übriges zvE von A', sym: '', min: 0, max: 300000, step: 5000, def: 0, u: 'eur' },
   { key: 'ver', sec: 'Privat', label: 'Veranlagung', opts: ['Einzel', 'Zusammen'], def: 'Einzel' },
-  { key: 'retf', sec: 'Anlage und Steuern', label: 'ETF-Rendite real vor Steuern', sym: 'r_etf', min: 0, max: 10, step: 0.25, def: 5, u: 'pct' },
+  { key: 'retf', sec: 'Anlage und Steuern', label: 'Rendite Kapitalmarktanlage real vor Steuern', sym: 'r_K', min: 0, max: 10, step: 0.25, def: 5, u: 'pct' },
   { key: 'iB', sec: 'Anlage und Steuern', label: 'Basiszins Vorabpauschale', sym: 'i_B', min: 0, max: 5, step: 0.1, def: 3.2, u: 'pct' },
   { key: 'start', sec: 'Anlage und Steuern', label: 'Startjahr t₀', sym: '', min: 2026, max: 2035, step: 1, def: 2027, u: 'yr' },
   { key: 'tarif', sec: 'Anlage und Steuern', label: 'ESt-Tarif', opts: ['2026', '2027'], optLabels: ['2026', 'Entwurf 2027'], def: '2026' },
@@ -161,6 +162,18 @@ export function defaults() {
   const p = {};
   PARAMS.forEach((d) => { p[d.key] = d.def; });
   return p;
+}
+
+/**
+ * Obergrenze des GF-Gehalts im Jahr t (Angemessenheit, vGA-Vermeidung):
+ * ab einem Gewinn vor Gehalt von htGrenze gilt die Halbteilung (Gehalt ≤ 50 % des Gewinns),
+ * darunter wird sie wegen des Fremdvergleichs nicht angewandt: Grenze = 50 % × htGrenze,
+ * höchstens der Gewinn (stetiger Übergang). In jedem Fall höchstens GfGmax.
+ */
+export function gehaltsGrenze(G, p) {
+  const g = Math.max(0, G);
+  const halb = g >= p.htGrenze ? 0.5 * g : Math.min(g, 0.5 * p.htGrenze);
+  return Math.max(0, Math.min(p.GfGmax, halb));
 }
 
 // ---------------------------------------------------------------------------
@@ -183,14 +196,17 @@ export function simulate(pIn) {
   let KK = K0, KH = K0;
   const dK = neuesDepot(), dH = neuesDepot(), dP = neuesDepot();
 
-  // Gehalt (konstant real): Netto N, Lücke L, Überschuss U
+  // Gehalt: Zielwert GfG (konstant real), je Jahr gekappt auf die Gehaltsgrenze
   const GfG = Math.max(0, p.GfG);
-  const zvESal = Math.max(0, GfG - KONST.anPausch);
-  const salSteuer = estSoliDiff(p.zvE, zvESal, p);
-  const N = GfG - salSteuer;
-  const L = Math.max(0, p.C - N), U = Math.max(0, N - p.C);
-  const basisA = p.zvE + zvESal;            // übriges Einkommen von A in der Holding-Struktur
-  const DA = bruttoAusschuettung(L, basisA, p);
+  const gehaltJahr = (GH) => {
+    const geh = Math.min(GfG, gehaltsGrenze(GH, p));
+    const zvESal = Math.max(0, geh - KONST.anPausch);
+    const salSteuer = estSoliDiff(p.zvE, zvESal, p);
+    const N = geh - salSteuer;
+    const L = Math.max(0, p.C - N), U = Math.max(0, N - p.C);
+    const basisA = p.zvE + zvESal;          // übriges Einkommen von A in der Holding-Struktur
+    return { geh, salSteuer, L, U, basisA, DA: bruttoAusschuettung(L, basisA, p) };
+  };
   const rNet = r * (1 - SATZ_ETF_PRIVAT);
 
   const years = [];
@@ -207,8 +223,8 @@ export function simulate(pIn) {
 
     // --- Holding: op. GmbH
     const GH = gewinn(KH);
-    const geh = Math.min(GfG, Math.max(0, GH));
-    if (geh < GfG) gehaltGekappt = true;
+    const { geh, salSteuer, L, U, basisA, DA } = gehaltJahr(GH);
+    if (geh < GfG - 0.5) gehaltGekappt = true;
     const basisOp = Math.max(0, GH - geh);
     const gstOp = KONST.gewMesszahl * p.H / 100 * Math.floor(basisOp / 100) * 100;
     const kstOp = k * (1 + KONST.soli) * basisOp;
@@ -244,28 +260,28 @@ export function simulate(pIn) {
     const kE = p.KE * Math.pow(1 + rNet, t);
 
     years.push({
-      t, jahr, GK, GH, IK, IH, KK, KH,
+      t, jahr, GK, GH, IK, IH, KK, KH, geh,
       VK, VH, VHthes, dV: VH - VK - kE, dV0: VH - VK, dVthes: VHthes - VK - kE,
       gebundenK: KopK, gesichertK: etfK, gebundenH: KopH, gesichertH: etfH + etfP,
       detail: t === 1 ? {
         kg: { G: GK, steuern: kg.gst + kg.est + kg.soli, konsum: p.C, zufuehrung: IK, anlage: einzK, kosten: 0 },
         h: { G: GH, steuern: (gstOp + kstOp) + salSteuer + S8 + DA.steuer, konsum: p.C, zufuehrung: IH, anlage: einzH + U, kosten: p.Klfd },
-        satzKap: sKap
+        satzKap: sKap, geh
       } : null
     });
   }
-  return { p, years, K0, rNet, warnK, warnH, gehaltGekappt, gfgOpt };
+  return { p, years, K0, rNet, warnK, warnH, gehaltGekappt, gfgOpt, gehMin: Math.min(...years.map((y) => y.geh)), gehMax: Math.max(...years.map((y) => y.geh)) };
 }
 
 /**
- * Optimales GF-Gehalt: konstantes reales Gehalt zwischen 0 und der Angemessenheitsgrenze,
- * das ΔV bei T_max maximiert (Raster 5.000 €, danach 1.000 € um das beste Raster-Gehalt).
- * Es vergleicht damit die Grenzbelastung des Gehalts (ESt + Soli) mit Thesaurierung und
- * späterer Ausschüttung, einschließlich Stundungseffekt und KSt-Pfad.
+ * Optimales GF-Gehalt: konstanter realer Zielwert zwischen 0 und dem Höchstgehalt, der ΔV bei
+ * T_max maximiert (Raster 5.000 €, danach 1.000 € um das beste Raster-Gehalt). In jedem Jahr
+ * wird er auf die Gehaltsgrenze gekappt. Verglichen wird damit die Grenzbelastung des Gehalts
+ * (ESt + Soli) mit Thesaurierung und späterer Ausschüttung, inkl. Stundungseffekt und KSt-Pfad.
  */
 export function optimalGfG(pIn) {
   const p = Object.assign(defaults(), pIn, { gfgMode: 'manuell' });
-  const cap = Math.max(0, Math.min(p.GfGmax, p.G0));
+  const cap = Math.max(0, p.GfGmax);
   const wert = (g) => { const y = simulate(Object.assign({}, p, { GfG: g })).years; return y[y.length - 1].dV; };
   let best = 0, bestV = -Infinity;
   const pruefe = (g) => { g = Math.max(0, Math.min(cap, g)); const v = wert(g); if (v > bestV + 1e-6) { bestV = v; best = g; } };
@@ -284,7 +300,7 @@ export function breakEven(years) {
 
 /**
  * Schwellen-Grenzrendite: Rendite vor Steuern auf zusätzliches Kapital, ab der Reinvestieren
- * im Unternehmen besser ist als die Anlage im ETF derselben Struktur (Horizont T).
+ * im Unternehmen besser ist als die Kapitalmarktanlage derselben Struktur (Horizont T).
  */
 export function schwellenRendite(pIn, T) {
   const p = Object.assign(defaults(), pIn);
