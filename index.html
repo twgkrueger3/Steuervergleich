@@ -21,11 +21,29 @@
       <h1>GmbH-Holding vs. GmbH &amp; Co. KG</h1>
       <p class="lead">Vorteil der Holding nach Vollausschüttung: ΔV(T) = V<sub>Holding</sub> − V<sub>KG</sub> über den Anlagezeitraum</p>
     </div>
-    <div class="seg seg-lg" role="group" aria-label="Ansicht">
-      <button type="button" data-view="2D" class="on">2D-Kurve</button>
-      <button type="button" data-view="3D">3D-Fläche</button>
+    <div class="top-right">
+      <div class="seg seg-lg" role="group" aria-label="Ansicht">
+        <button type="button" data-view="2D" class="on">2D-Kurve</button>
+        <button type="button" data-view="3D">3D-Fläche</button>
+      </div>
+      <button type="button" class="icon-btn" id="openMore" aria-label="Weitere Annahmen" aria-controls="more" aria-expanded="false" title="Weitere Annahmen">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+        <span class="badge" id="moreBadge" hidden></span>
+      </button>
     </div>
   </header>
+
+  <div class="drawer-backdrop" id="moreBackdrop" hidden></div>
+  <aside class="drawer" id="more" role="dialog" aria-labelledby="moreTitle" aria-hidden="true">
+    <div class="drawer-head">
+      <h2 id="moreTitle">Weitere Annahmen</h2>
+      <button type="button" class="icon-btn" id="closeMore" aria-label="Schließen" title="Schließen">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <p class="muted small">Änderungen wirken sofort auf Grafik und Kennzahlen. „Standardwerte“ setzt auch diese Annahmen zurück.</p>
+    <div class="drawer-body" id="settings"></div>
+  </aside>
 
   <details class="card explain">
     <summary>Wie funktioniert der Vergleich? Annahmen und Grenzen</summary>
@@ -51,7 +69,7 @@
           <li>KSt-Satz nach § 23 Abs. 1 KStG: 15 % bis 2027, dann je 1 Punkt weniger bis 10 % ab 2032.</li>
           <li>Konstante Kapitalrendite; zugeführtes Kapital verdient die eingestellte Rendite. Keine Fremdfinanzierung.</li>
           <li>Kapitalmarktanlage: thesaurierender Aktienfonds i. S. d. InvStG mit Vorabpauschale und Teilfreistellung.</li>
-          <li>GF-Gehalt automatisch so gewählt, dass ΔV am Ende am größten ist; je Jahr höchstens 50 % des Gewinns und höchstens 280.000 € (siehe Einstellungen).</li>
+          <li>GF-Gehalt automatisch so gewählt, dass ΔV am Ende am größten ist; je Jahr höchstens 50 % des Gewinns und höchstens 280.000 € (siehe Weitere Annahmen, Icon oben rechts).</li>
           <li>Ausschüttung an A mit Abgeltungsteuer, wahlweise Teileinkünfteverfahren.</li>
         </ul>
         <h3>Nicht enthalten</h3>
@@ -123,15 +141,6 @@
       <button type="button" class="btn" id="reset">Standardwerte</button>
     </div>
     <div class="params" id="params"></div>
-    <details class="card settings-box">
-      <summary>Einstellungen: Kapitalzuführung, Gehaltsgrenze, Basiszins und Startjahr</summary>
-      <ul class="muted small settings-notes">
-        <li><b>Kapitalzuführung:</b> „je Struktur“ (Standard) lässt die Holding mehr zuführen, wenn die freien Mittel der KG nicht reichen (Steuerstundung). „gleich (min)“ zeigt den reinen Steuersatzvergleich.</li>
-        <li><b>Gehaltsgrenze:</b> GF-Gehalt je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02) und höchstens das Höchstgehalt aus dem Fremdvergleich. Unterhalb der Gewinnschwelle gilt statt der Halbteilung die Hälfte der Schwelle, höchstens der Gewinn.</li>
-        <li><b>Basiszins und Startjahr:</b> Basiszins für die Vorabpauschale (§ 18 InvStG); das Startjahr bestimmt, ab wann der KSt-Satz sinkt.</li>
-      </ul>
-      <div class="params" id="settings"></div>
-    </details>
   </section>
 
   <section class="card">

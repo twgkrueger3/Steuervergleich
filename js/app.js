@@ -32,6 +32,14 @@ const series = (ys, vk) => state.unit === 'pct' ? ys.map((d, i) => d / Math.max(
 const uf = () => (state.unit === 'pct' ? 1 : 1000);
 
 // ---------- Parameter-Oberfläche ----------
+const NOTES = {
+  'Kapitalzuführung': '„je Struktur“ (Standard): Die Holding führt mehr zu, wenn die freien Mittel der KG nicht reichen (Steuerstundung). „gleich (min)“ zeigt den reinen Steuersatzvergleich.',
+  'GF-Gehalt (Holding)': 'Automatisch: das Gehalt, das ΔV am Ende maximiert. Je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02) und höchstens das Höchstgehalt; unterhalb der Gewinnschwelle die Hälfte der Schwelle, höchstens der Gewinn.',
+  'Besteuerung von A': 'ESt-Tarif 2026 oder Entwurf ESt-ReformG 2027 (noch nicht verkündet); Ausschüttungen an A mit Abgeltungsteuer oder Teileinkünfteverfahren.',
+  'Kapitalmarktanlage und Zeitraum': 'Basiszins für die Vorabpauschale (§ 18 InvStG). Das Startjahr bestimmt, ab wann der KSt-Satz nach § 23 KStG sinkt.'
+};
+const isDef = (d) => state.p[d.key] === d.def && state.mx[d.key] === undefined;
+
 function buildParams() {
   const box = $('params'), settings = $('settings');
   box.innerHTML = ''; settings.innerHTML = '';
@@ -41,8 +49,8 @@ function buildParams() {
     if (!groups[gk]) {
       const g = document.createElement('div');
       g.className = 'pgroup';
-      g.innerHTML = `<h3>${gk}</h3>`;
-      (d.sec === 'Einstellungen' ? settings : box).appendChild(g);
+      g.innerHTML = `<h3>${gk}</h3>` + (NOTES[gk] ? `<p class="gnote">${NOTES[gk]}</p>` : '');
+      (d.sec === 'Weitere' ? settings : box).appendChild(g);
       groups[gk] = g;
     }
     const row = document.createElement('div');
@@ -314,6 +322,10 @@ function render() {
   if (sim.warnH) w.push('Holding: Konsum und laufende Kosten in einzelnen Jahren nicht aus dem Jahresüberschuss gedeckt.');
   if (sim.gehaltGekappt) w.push(`GF-Gehalt in einzelnen Jahren auf die Gehaltsgrenze gekappt (${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€).`);
   $('warnings').textContent = w.join(' ');
+  const geaendert = PARAMS.filter((d) => d.sec === 'Weitere' && !isDef(d)).length;
+  $('moreBadge').hidden = !geaendert;
+  $('moreBadge').textContent = geaendert;
+  $('openMore').title = geaendert ? `Weitere Annahmen (${geaendert} geändert)` : 'Weitere Annahmen';
   syncParams(sim);
   drawUse(sim);
   drawStufen(sim);
@@ -341,6 +353,16 @@ function init() {
   $('showTax').addEventListener('change', (e) => { state.showTax = e.target.checked; refresh(); });
   $('showThes').addEventListener('change', (e) => { state.showThes = e.target.checked; refresh(); });
   $('reset').addEventListener('click', () => { state.p = defaults(); state.mx = {}; refresh(); });
+  const drawer = $('more'), back = $('moreBackdrop'), opener = $('openMore');
+  const setOpen = (on) => {
+    drawer.classList.toggle('open', on); back.hidden = !on;
+    drawer.setAttribute('aria-hidden', String(!on)); opener.setAttribute('aria-expanded', String(on));
+    if (on) $('closeMore').focus(); else opener.focus();
+  };
+  opener.addEventListener('click', () => setOpen(!drawer.classList.contains('open')));
+  $('closeMore').addEventListener('click', () => setOpen(false));
+  back.addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawer.classList.contains('open')) setOpen(false); });
   render();
   if (!window.Plotly) {
     const s = document.querySelector('script[src*="plotly"]');
