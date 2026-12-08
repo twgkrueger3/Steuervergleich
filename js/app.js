@@ -33,15 +33,15 @@ const uf = () => (state.unit === 'pct' ? 1 : 1000);
 
 // ---------- Parameter-Oberfläche ----------
 function buildParams() {
-  const box = $('params');
-  box.innerHTML = '';
+  const box = $('params'), settings = $('settings');
+  box.innerHTML = ''; settings.innerHTML = '';
   const groups = {};
   PARAMS.forEach((d) => {
     if (!groups[d.sec]) {
       const g = document.createElement('div');
       g.className = 'pgroup';
-      g.innerHTML = `<h3>${d.sec}</h3>`;
-      box.appendChild(g);
+      g.innerHTML = d.sec === 'Einstellungen' ? '' : `<h3>${d.sec}</h3>`;
+      (d.sec === 'Einstellungen' ? settings : box).appendChild(g);
       groups[d.sec] = g;
     }
     const row = document.createElement('div');

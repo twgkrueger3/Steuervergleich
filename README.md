@@ -8,7 +8,8 @@ Interaktives Dashboard zur Frage, ab welchem Anlagezeitraum eine GmbH-Holding-St
 - **3D-Fläche:** ΔV über den Anlagezeitraum × einen wählbaren Parameter (dritte Dimension). Die Fläche lässt sich mit der Maus drehen. Die schwarze Linie auf der Fläche ist die Break-even-Linie ΔV = 0.
 - **Y-Achse:** wahlweise in € oder in % von V<sub>KG</sub>. Die Skalierung ist automatisch oder fest; bei „fest“ werden Min/Max eingetragen, damit die Achse beim Verschieben der Parameter stehen bleibt.
 - **Zusatzlinien (2D):** „nur Steuereffekt“ rechnet mit gleicher Kapitalzuführung in beiden Strukturen. Die Differenz zur Hauptkurve ist der Reinvestitionseffekt. „Holding thesauriert“ ist nachrichtlich, ohne Ausschüttung an A.
-- **Parameter:** Alle Regler stehen unter der Grafik. Rechts unter jedem Regler lässt sich der Maximalwert eintragen.
+- **Erklärung:** Ein aufklappbarer Kasten oben erklärt den Vergleich, die Annahmen und was nicht enthalten ist.
+- **Parameter:** Alle Regler stehen unter der Grafik. Rechts unter jedem Regler lässt sich der Maximalwert eintragen. Höchstgehalt und Schwelle der Halbteilung stehen im zugeklappten Bereich „Einstellungen“.
 - **Gewinnverwendung in t₀ und Vermögen nach Stufen bei T:** Tabellen unter den Parametern.
 
 ## Modell (Kurzfassung)
