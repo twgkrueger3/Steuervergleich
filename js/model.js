@@ -140,7 +140,7 @@ export const PARAMS = [
   { key: 'ROIm', sec: 'Unternehmen', label: 'Rendite auf zugeführtes Kapital', sym: 'ROIₘ', min: 0, max: 20, step: 0.5, def: 8, u: 'pct' },
   { key: 'q', sec: 'Unternehmen', label: 'Max. Kapitalzuführung p. a. (von K)', sym: 'q', min: 0, max: 10, step: 0.25, def: 2, u: 'pct' },
   { key: 'H', sec: 'Unternehmen', label: 'Hebesatz', sym: 'H', min: 200, max: 600, step: 10, def: 400, u: 'pct' },
-  { key: 'C', sec: 'Privat und Anlage', label: 'Konsum von A (netto)', sym: 'C', min: 0, max: 200000, step: 5000, def: 60000, u: 'eur' },
+  { key: 'C', sec: 'Privat und Anlage', label: 'Konsum aus dem Unternehmen (netto)', sym: 'C', min: 0, max: 200000, step: 5000, def: 60000, u: 'eur' },
   { key: 'zvE', sec: 'Privat und Anlage', label: 'Übriges zvE von A', sym: '', min: 0, max: 300000, step: 5000, def: 0, u: 'eur' },
   { key: 'retf', sec: 'Privat und Anlage', label: 'Rendite Kapitalmarktanlage real vor Steuern', sym: 'r_K', min: 0, max: 10, step: 0.25, def: 5, u: 'pct' },
   { key: 'KE', sec: 'Kosten und Zeitraum', label: 'Einmalkosten des Wechsels', sym: 'K_E', min: 0, max: 500000, step: 5000, def: 0, u: 'eur' },

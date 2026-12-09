@@ -17,7 +17,7 @@ Interaktives Dashboard zur Frage, ab welchem Anlagezeitraum eine GmbH-Holding-St
 | Baustein | Umsetzung |
 |---|---|
 | Gewinn | konstanter ROI auf das eingesetzte Kapital, K₀ = G₀ / ROI; eigener Parameter ROIₘ für zugeführtes Kapital |
-| Gewinnverwendung | 1. Steuern, 2. Konsum C, 3. Kapitalzuführung bis q × K aus den eigenen freien Mitteln, 4. Rest in eine Kapitalmarktanlage |
+| Gewinnverwendung | 1. Steuern, 2. Konsum aus dem Unternehmen C (nur der Teil, den A nicht aus übrigen Einkünften bezahlt), 3. Kapitalzuführung bis q × K aus den eigenen freien Mitteln, 4. Rest in eine Kapitalmarktanlage |
 | Kapitalzuführung | Standard „je Struktur“: Die Holding führt mehr zu, wenn die freien Mittel der KG die Grenze q kappen (Steuerstundung). Alternativ „gleich (min)“ für einen reinen Steuersatzvergleich; der Steuervorteil der Holding fließt dann in ihre Kapitalmarktanlage. |
 | KG | GewSt mit Freibetrag 24.500 €, ESt § 32a nach der Differenzmethode, § 35 EStG (4,0 × Messbetrag, Höchstbeträge), Soli mit Freigrenze und Milderungszone |
 | GF-Gehalt | Standard „automatisch (optimal)“: konstanter realer Zielwert, der ΔV bei T_max maximiert; er wägt die Grenzbelastung des Gehalts (ESt + Soli, inkl. Soli-Milderungszone) gegen Thesaurierung und spätere Ausschüttung ab. Alternativ „manuell“. In beiden Modi wird das Gehalt jedes Jahr auf die Gehaltsgrenze gekappt: höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002 Tz. 17; BFH I R 24/02) und höchstens 280.000 € (Fremdvergleich); unter einem Gewinn von 200.000 € wird die Halbteilung wegen des Fremdvergleichs nicht angewandt, die Grenze ist dann 100.000 €, höchstens der Gewinn. |

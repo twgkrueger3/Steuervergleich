@@ -1,4 +1,4 @@
-import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261208c';
+import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261209a';
 
 const C = { blue: '#1F4FC9', orange: '#D0611F', ink: '#15171C', muted: '#5A606B', grid: '#E6E9EE' };
 const state = {
@@ -240,7 +240,7 @@ function draw3D() {
 // ---------- Tabellen ----------
 const CATS = [
   { k: 'steuern', label: 'Steuern', c: '#4B5160', fg: '#fff' },
-  { k: 'konsum', label: 'Privater Konsum', c: '#F2B84B', fg: '#15171C' },
+  { k: 'konsum', label: 'Konsum aus dem Unternehmen', c: '#F2B84B', fg: '#15171C' },
   { k: 'zufuehrung', label: 'Kapitalzuführung Unternehmen', c: '#9DB8F2', fg: '#15171C' },
   { k: 'anlage', label: 'Kapitalmarktanlage', c: '#1F4FC9', fg: '#fff' },
   { k: 'kosten', label: 'Laufende Mehrkosten Holding', c: '#D0611F', fg: '#fff' }
