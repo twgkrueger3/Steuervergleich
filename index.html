@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261209a">
+<link rel="stylesheet" href="css/style.css?v=20261214a">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
-<script type="module" src="js/app.js?v=20261209a"></script>
+<script type="module" src="js/app.js?v=20261214a"></script>
 </head>
 <body>
 <main class="wrap">
@@ -54,9 +54,9 @@
         <h3>Ablauf in jedem Jahr</h3>
         <ol>
           <li>Gewinn = Kapitalrendite × eingesetztes Kapital (beide Strukturen starten mit demselben Unternehmen).</li>
-          <li>Steuern: KG mit Einkommensteuer, Gewerbesteuer und § 35 EStG; Holding mit Gewerbe- und Körperschaftsteuer, das GF-Gehalt mindert den Gewinn.</li>
+          <li>Steuern: KG mit Einkommensteuer, Gewerbesteuer und § 35 EStG; Holding mit Gewerbe- und Körperschaftsteuer, GF-Gehalt und laufende Mehrkosten mindern den Gewinn der op. GmbH.</li>
           <li>Konsum aus dem Unternehmen: der Teil des privaten Konsums von A, der aus dem Unternehmen bezahlt wird, in beiden Strukturen gleich hoch. Übrige Einkünfte von A wirken nur auf den Steuersatz; was A aus ihnen konsumiert, ist hier abzuziehen. In der Holding zuerst aus dem Nettogehalt, der Rest über eine Ausschüttung.</li>
-          <li>Kapitalzuführung ins Unternehmen bis q × Kapital, aus den eigenen freien Mitteln der jeweiligen Struktur.</li>
+          <li>Kapitalzuführung ins Unternehmen bis q × Kapital aus den eigenen freien Mitteln der jeweiligen Struktur, aber nur, wenn sich das gegenüber der Kapitalmarktanlage derselben Struktur lohnt (Rendite auf zugeführtes Kapital ≥ Schwellen-Grenzrendite).</li>
           <li>Der Rest geht in eine Kapitalmarktanlage: in der KG privat, in der Holding betrieblich.</li>
         </ol>
         <h3>Woher der Vorteil der Holding kommt</h3>
@@ -65,12 +65,15 @@
       <div>
         <h3>Annahmen</h3>
         <ul>
-          <li>Alle Beträge real, Preisstand 2026; ESt-Tarif 2026 (wahlweise Entwurf 2027) über den ganzen Zeitraum.</li>
-          <li>KSt-Satz nach § 23 Abs. 1 KStG: 15 % bis 2027, dann je 1 Punkt weniger bis 10 % ab 2032.</li>
-          <li>Konstante Kapitalrendite; zugeführtes Kapital verdient die eingestellte Rendite. Keine Fremdfinanzierung.</li>
-          <li>Kapitalmarktanlage: thesaurierender Aktienfonds i. S. d. InvStG mit Vorabpauschale und Teilfreistellung.</li>
-          <li>GF-Gehalt automatisch so gewählt, dass ΔV am Ende am größten ist; je Jahr höchstens 50 % des Gewinns und höchstens 280.000 € (siehe Weitere Annahmen, Icon oben rechts).</li>
-          <li>Ausschüttung an A mit Abgeltungsteuer, wahlweise Teileinkünfteverfahren.</li>
+          <li>Alle Beträge real, Preisstand 2026; ESt-Tarif 2026 (wahlweise Entwurf 2027) über den ganzen Zeitraum. Inflation 2 % nur für nominal festgelegte Steuergrößen: Fondsgewinne werden nominal besteuert, der GewSt-Freibetrag bleibt nominal fest. Tarifgrenzen, Pauschbeträge, Soli-Freigrenze und Gehaltsgrenzen gelten als real konstant.</li>
+          <li>KSt-Satz nach § 23 Abs. 1 KStG: 15 % bis 2027, dann je 1 Punkt weniger bis 10 % ab 2032. Solidaritätszuschlag auf ESt und KSt über den ganzen Zeitraum; Basiszins der Vorabpauschale konstant.</li>
+          <li>Gewinn = Kapitalrendite × Kapital; das Startkapital wird aus dem Gewinn zurückgerechnet (K₀ = G₀ / ROI). Zugeführtes Kapital verdient standardmäßig dieselbe Rendite wie das bestehende.</li>
+          <li>Keine geplante Fremdfinanzierung. Reichen die Mittel nicht für den Konsum, entsteht ein Fehlbetrag, der wie ein Kredit zu r_K + Aufschlag verzinst wird (ohne Steuerwirkung).</li>
+          <li>Kapitalmarktanlage: thesaurierender Aktienfonds i. S. d. InvStG mit Vorabpauschale und Teilfreistellung; Entnahmen realisieren anteilig Gewinne. Sparer-Pauschbetrag nicht berücksichtigt.</li>
+          <li>Gleicher Gewerbesteuer-Hebesatz für KG, op. GmbH und Holding.</li>
+          <li>GF-Gehalt automatisch für jeden Zeitraum T so gewählt, dass ΔV(T) am größten ist; je Jahr höchstens 50 % des Gewinns und höchstens 280.000 €. Keine Sozialversicherung (beherrschender Gesellschafter-Geschäftsführer), keine Vorsorgeaufwendungen, keine Pensionszusage.</li>
+          <li>Laufende Mehrkosten sind Betriebsausgaben der op. GmbH. Einmalkosten des Wechsels trägt A privat in t₀ ohne Steuerabzug; bewertet werden sie mit der entgangenen privaten Kapitalmarktanlage. In der Praxis sind Teile abziehbar oder zu aktivieren (z. B. Grunderwerbsteuer bei Übertragung des Grundstücks aus dem Sonderbetriebsvermögen).</li>
+          <li>Ende des Zeitraums: Alles, was zusätzlich aufgebaut wurde, wird als Dividende zum Buchwert an A ausgeschüttet, mit Abgeltungsteuer (wahlweise Teileinkünfteverfahren). Dafür wäre Liquidität nötig; bei Verkauf oder Liquidation gelten andere Regeln (KG: § 16 EStG; Holding: § 8b Abs. 2 KStG, stille Reserven und Firmenwert), die hier nicht abgebildet sind.</li>
         </ul>
         <h3>Nicht enthalten</h3>
         <ul>
@@ -84,8 +87,8 @@
 
   <section class="kpis" aria-label="Kennzahlen">
     <div class="card kpi"><span class="k-label">Break-even-Horizont T*</span><span class="k-val" id="kpiT">–</span><span class="k-sub" id="kpiTsub"></span></div>
-    <div class="card kpi"><span class="k-label" id="kpiDlabel">ΔV nach 40 Jahren</span><span class="k-val" id="kpiD">–</span><span class="k-sub">nach Einmalkosten, real (Preisstand 2026)</span></div>
-    <div class="card kpi"><span class="k-label" id="kpiKlabel">Tragbare Einmalkosten</span><span class="k-val" id="kpiK">–</span><span class="k-sub">ΔV vor Einmalkosten, abgezinst auf t₀</span></div>
+    <div class="card kpi"><span class="k-label" id="kpiDlabel">ΔV nach 20 Jahren</span><span class="k-val" id="kpiD">–</span><span class="k-sub">nach Einmalkosten, real (Preisstand 2026)</span></div>
+    <div class="card kpi"><span class="k-label" id="kpiKlabel">Tragbare Einmalkosten</span><span class="k-val" id="kpiK">–</span><span class="k-sub" id="kpiKsub">ΔV vor Einmalkosten, abgezinst auf t₀</span></div>
     <div class="card kpi"><span class="k-label" id="kpiSlabel">Schwellen-Grenzrendite</span><span class="k-val" id="kpiS">–</span><span class="k-sub">KG · Holding: Rendite vor Steuern auf zusätzliches Kapital, ab der Reinvestieren besser ist als die Kapitalmarktanlage</span></div>
   </section>
 
@@ -153,7 +156,7 @@
 
   <section class="card">
     <h2 id="stufenTitle">Vermögen nach Stufen bei T</h2>
-    <p class="muted small">Nach Vollausschüttung; der Konsum ist in beiden Strukturen gleich und kürzt sich heraus.</p>
+    <p class="muted small">Nach Vollausschüttung. Der Konsum ist in beiden Strukturen gleich und kürzt sich in ΔV heraus, solange keine Struktur einen Fehlbetrag hat; ein Fehlbetrag wird wie ein Kredit verzinst und wirkt deshalb unterschiedlich.</p>
     <div class="tbl-wrap"><table class="tbl" id="stufenTable"></table></div>
   </section>
 

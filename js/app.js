@@ -1,4 +1,4 @@
-import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261209a';
+import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261214a';
 
 const C = { blue: '#1F4FC9', orange: '#D0611F', ink: '#15171C', muted: '#5A606B', grid: '#E6E9EE' };
 const state = {
@@ -28,15 +28,17 @@ function niceStep(span, n = 5) {
   const raw = span / n, m = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / m;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * m;
 }
-const series = (ys, vk) => state.unit === 'pct' ? ys.map((d, i) => d / Math.max(1, Math.abs(vk[i])) * 100) : ys;
+// %-Ansicht nur, wo V_KG > 0 ist (sonst Lücke im Diagramm und Hinweis)
+const series = (ys, vk) => state.unit === 'pct' ? ys.map((d, i) => (vk[i] > 1000 ? d / vk[i] * 100 : null)) : ys;
+const fmtAxN = (y) => (y === null ? 'nicht definiert (V KG ≤ 0)' : fmtAx(y));
 const uf = () => (state.unit === 'pct' ? 1 : 1000);
 
 // ---------- Parameter-Oberfläche ----------
 const NOTES = {
-  'Kapitalzuführung': '„je Struktur“ (Standard): Die Holding führt mehr zu, wenn die freien Mittel der KG nicht reichen (Steuerstundung). „gleich (min)“ zeigt den reinen Steuersatzvergleich.',
-  'GF-Gehalt (Holding)': 'Automatisch: das Gehalt, das ΔV am Ende maximiert. Je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02) und höchstens das Höchstgehalt; unterhalb der Gewinnschwelle die Hälfte der Schwelle, höchstens der Gewinn.',
+  'Kapitalzuführung': '„nur wenn lohnend“ (Standard): Jede Struktur führt bis q × K aus ihren freien Mitteln zu, aber nur, wenn ROIₘ ihre Schwellen-Grenzrendite für T_max erreicht; sonst geht alles in die Kapitalmarktanlage. „je Struktur“: Zuführung immer bis q × K. „gleich (min)“: reiner Steuersatzvergleich. Reichen die Mittel nicht für den Konsum, wird das Depot negativ: Fehlbetrag = Kredit zu r_K + Aufschlag, ohne Steuerwirkung.',
+  'GF-Gehalt (Holding)': 'Automatisch: für jeden Zeitraum T das Gehalt, das ΔV(T) maximiert (die Kurve ist die obere Hülle; das Gehalt kann deshalb zwischen T springen, ΔV nicht). Je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02), höchstens das Höchstgehalt und höchstens so viel, dass der GmbH die Mindestrendite auf ihr Kapital bleibt; unterhalb der Gewinnschwelle die Hälfte der Schwelle, höchstens der Gewinn. Sozialversicherung und Vorsorgeaufwendungen sind nicht berücksichtigt.',
   'Besteuerung von A': 'ESt-Tarif 2026 oder Entwurf ESt-ReformG 2027 (noch nicht verkündet); Ausschüttungen an A mit Abgeltungsteuer oder Teileinkünfteverfahren.',
-  'Kapitalmarktanlage und Zeitraum': 'Basiszins für die Vorabpauschale (§ 18 InvStG). Das Startjahr bestimmt, ab wann der KSt-Satz nach § 23 KStG sinkt.'
+  'Kapitalmarktanlage und Zeitraum': 'Basiszins (nominal, konstant) für die Vorabpauschale (§ 18 InvStG). Inflation π: Fondsgewinne werden nominal besteuert, der GewSt-Freibetrag (24.500 €) bleibt nominal fest; alle übrigen €-Grenzen (Tarif, Pauschbeträge, Soli-Freigrenze, Gehaltsgrenzen) gelten als real konstant. Das Startjahr bestimmt, ab wann der KSt-Satz nach § 23 KStG sinkt.'
 };
 const isDef = (d) => state.p[d.key] === d.def && state.mx[d.key] === undefined;
 
@@ -92,13 +94,21 @@ function syncParams(sim) {
       return;
     }
     const locked = state.view === '3D' && state.dim === d.key;
-    const auto = !!d.auto && state.p.gfgMode === 'automatisch';
+    const auto = !!d.autoBy && state.p[d.autoBy] === d.autoOn && !locked;
     const rng = row.querySelector('input[type=range]'), val = row.querySelector('.pval'), mxIn = row.querySelector('.pbot input');
     rng.max = effMax(d);
-    rng.value = auto && sim.gfgOpt !== null ? Math.min(sim.gfgOpt, effMax(d)) : state.p[d.key];
+    const autoWert = d.key === 'GfG' ? sim.gfgOpt : d.key === 'ROIm' ? state.p.ROI : null;
+    rng.value = auto && autoWert !== null ? Math.min(autoWert, effMax(d)) : state.p[d.key];
     rng.disabled = locked || auto;
-    const spanne = sim.gehMax - sim.gehMin > 1 ? `${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€` : fmtVal(d, sim.gehMax);
-    val.textContent = locked ? '3. Dimension' : auto ? 'auto: ' + spanne : (d.auto && sim.gehaltGekappt ? fmtVal(d, state.p[d.key]) + ' → ' + spanne : fmtVal(d, state.p[d.key]));
+    let txt = fmtVal(d, state.p[d.key]);
+    if (d.key === 'GfG') {
+      const spanne = sim.gehMax - sim.gehMin > 1 ? `${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€` : fmtVal(d, sim.gehMax);
+      if (auto) {
+        txt = `auto: ${nf(Math.round(sim.gfgOpt / 1000))} T€ bei T = ${sim.years.length}`;
+        if (sim.gfgTMax - sim.gfgTMin > 1) txt += ` (je T ${nf(Math.round(sim.gfgTMin / 1000))}–${nf(Math.round(sim.gfgTMax / 1000))} T€)`;
+      } else if (sim.gehaltGekappt) txt += ' → ' + spanne;
+    } else if (d.key === 'ROIm' && auto) txt = 'gleich ROI: ' + fmtVal(d, state.p.ROI);
+    val.textContent = locked ? '3. Dimension' : txt;
     val.classList.toggle('dim', locked || auto);
     if (document.activeElement !== mxIn) mxIn.value = effMax(d);
   });
@@ -149,31 +159,35 @@ const plotCfg = { responsive: true, displaylogo: false, modeBarButtonsToRemove: 
 function draw2D(sim, extra) {
   const yrs = sim.years, T = yrs.map((y) => y.t), vk = yrs.map((y) => y.VK);
   const ys = series(yrs.map((y) => y.dV), vk);
-  const all = [...ys];
+  const all = ys.filter((v) => v !== null);
   const traces = [
-    { x: T, y: ys.map((v) => Math.max(0, v)), type: 'scatter', mode: 'lines', line: { width: 0, shape: 'linear' }, fill: 'tozeroy', fillcolor: 'rgba(31,79,201,0.14)', hoverinfo: 'skip' },
-    { x: T, y: ys.map((v) => Math.min(0, v)), type: 'scatter', mode: 'lines', line: { width: 0 }, fill: 'tozeroy', fillcolor: 'rgba(208,97,31,0.16)', hoverinfo: 'skip' }
+    { x: T, y: ys.map((v) => (v === null ? null : Math.max(0, v))), type: 'scatter', mode: 'lines', line: { width: 0, shape: 'linear' }, fill: 'tozeroy', fillcolor: 'rgba(31,79,201,0.14)', hoverinfo: 'skip' },
+    { x: T, y: ys.map((v) => (v === null ? null : Math.min(0, v))), type: 'scatter', mode: 'lines', line: { width: 0 }, fill: 'tozeroy', fillcolor: 'rgba(208,97,31,0.16)', hoverinfo: 'skip' }
   ];
   if (extra.tax) {
     const yt = series(extra.tax.years.map((y) => y.dV), extra.tax.years.map((y) => y.VK));
-    all.push(...yt);
+    all.push(...yt.filter((v) => v !== null));
     traces.push({ x: T, y: yt, type: 'scatter', mode: 'lines', name: 'nur Steuereffekt', line: { color: '#6B8FE8', width: 2, dash: 'dash' },
-      customdata: yt.map(fmtAx), hovertemplate: 'nur Steuereffekt: %{customdata}<extra></extra>' });
+      customdata: yt.map(fmtAxN), hovertemplate: 'nur Steuereffekt: %{customdata}<extra></extra>' });
   }
   if (extra.thes) {
     const yh = series(yrs.map((y) => y.dVthes), vk);
-    all.push(...yh);
+    all.push(...yh.filter((v) => v !== null));
     traces.push({ x: T, y: yh, type: 'scatter', mode: 'lines', name: 'Holding thesauriert', line: { color: '#8A909B', width: 1.8, dash: 'dot' },
-      customdata: yh.map(fmtAx), hovertemplate: 'Holding thesauriert: %{customdata}<extra></extra>' });
+      customdata: yh.map(fmtAxN), hovertemplate: 'Holding thesauriert: %{customdata}<extra></extra>' });
   }
   traces.push({ x: T, y: ys, type: 'scatter', mode: 'lines', name: 'ΔV', line: { color: C.ink, width: 2.6 },
-    customdata: ys.map(fmtAx), hovertemplate: 'ΔV: %{customdata}<extra>Jahr %{x}</extra>' });
+    customdata: ys.map(fmtAxN), hovertemplate: 'ΔV: %{customdata}<extra>Jahr %{x}</extra>' });
 
   const yr = yRange(all);
   const tk = ticks(yr.range[0], yr.range[1]);
   const ts = breakEven(yrs);
   const shapes = [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 0, y1: 0, line: { color: C.ink, width: 1.2 } }];
   const ann = [];
+  if (state.unit === 'pct' && ys.every((v) => v === null)) {
+    ann.push({ x: 0.5, y: 0.5, xref: 'paper', yref: 'paper', showarrow: false, font: { size: 14, color: C.muted },
+      text: 'ΔV in % von V<sub>KG</sub> nicht definiert: V<sub>KG</sub> ist in allen Jahren ≤ 0.<br>Bitte die Ansicht „in €“ verwenden.' });
+  }
   if (ts && ts > 1) {
     shapes.push({ type: 'line', x0: ts, x1: ts, yref: 'paper', y0: 0, y1: 1, line: { color: C.ink, width: 1.5, dash: 'dash' } });
     ann.push({ x: ts, y: 1, yref: 'paper', text: `<b>T* = ${ts} Jahre</b>`, showarrow: false, xanchor: ts > T.length * 0.85 ? 'right' : 'left', xshift: ts > T.length * 0.85 ? -6 : 6, yanchor: 'top', bgcolor: '#fff', font: { size: 13, color: C.ink } });
@@ -182,7 +196,8 @@ function draw2D(sim, extra) {
     xaxis: { title: { text: `Jahre nach t₀ (t₀ = Beginn ${state.p.start})`, font: { size: 13, color: '#444A55' } }, tickmode: 'linear', dtick: 1, range: [0.5, T.length + 0.5],
       showgrid: false, ticks: 'outside', ticklen: 5, tickcolor: '#8A909B', tickfont: { size: T.length > 30 ? 10 : 11 }, fixedrange: true },
     yaxis: { title: { text: state.unit === 'pct' ? 'ΔV in % von V KG' : 'ΔV = V Holding − V KG', font: { size: 13, color: '#444A55' } }, range: yr.range,
-      tickmode: 'array', tickvals: tk.tickvals, ticktext: tk.ticktext, gridcolor: C.grid, zeroline: false, fixedrange: true },
+      tickmode: 'array', tickvals: tk.tickvals, ticktext: tk.ticktext, gridcolor: C.grid, zeroline: false, fixedrange: true,
+      showticklabels: !(state.unit === 'pct' && ys.every((v) => v === null)) },
     shapes, annotations: ann
   });
   Plotly.react('chart', traces, layout, plotCfg);
@@ -200,17 +215,18 @@ function draw3D() {
   const z = [], txt = [];
   let T = [];
   vals.forEach((v) => {
-    const s = simulate(Object.assign({}, state.p, d.key === 'GfG' ? { gfgMode: 'manuell' } : {}, { [d.key]: v }));
+    const s = simulate(Object.assign({}, state.p, d.key === 'GfG' ? { gfgMode: 'manuell' } : {}, d.key === 'ROIm' ? { roimMode: 'eigener Wert' } : {}, { [d.key]: v }));
     T = s.years.map((y) => y.t);
     const row = series(s.years.map((y) => y.dV), s.years.map((y) => y.VK));
     z.push(row);
-    txt.push(row.map((x, i) => `${d.label}: ${fmtVal(d, v)}<br>Jahr ${T[i]}<br>ΔV: ${fmtAx(x)}`));
+    txt.push(row.map((x, i) => `${d.label}: ${fmtVal(d, v)}<br>Jahr ${T[i]}<br>ΔV: ${fmtAxN(x)}`));
   });
-  const flat = z.flat();
+  const flat = z.flat().filter((x) => x !== null);
   const yr = yRange(flat);
-  const zc = yr.fixed ? z.map((r) => r.map((x) => Math.max(yr.range[0], Math.min(yr.range[1], x)))) : z;
+  const zc = yr.fixed ? z.map((r) => r.map((x) => (x === null ? null : Math.max(yr.range[0], Math.min(yr.range[1], x))))) : z;
   // Farbskala mit Farbkante bei ΔV = 0: negative Werte orange (KG vorn), positive blau (Holding vorn)
-  const zlo = Math.min(...zc.flat()), zhi = Math.max(...zc.flat());
+  if (!flat.length) flat.push(0);
+  const zlo = Math.min(...flat.map((x) => (yr.fixed ? Math.max(yr.range[0], Math.min(yr.range[1], x)) : x))), zhi = Math.max(...flat.map((x) => (yr.fixed ? Math.max(yr.range[0], Math.min(yr.range[1], x)) : x)));
   const f0 = zhi <= 0 ? 1 : zlo >= 0 ? 0 : -zlo / (zhi - zlo);
   const scale = f0 <= 0 ? [[0, '#DCE6FA'], [1, '#1F4FC9']]
     : f0 >= 1 ? [[0, '#B4510F'], [1, '#F7CFB4']]
@@ -243,13 +259,14 @@ const CATS = [
   { k: 'konsum', label: 'Konsum aus dem Unternehmen', c: '#F2B84B', fg: '#15171C' },
   { k: 'zufuehrung', label: 'Kapitalzuführung Unternehmen', c: '#9DB8F2', fg: '#15171C' },
   { k: 'anlage', label: 'Kapitalmarktanlage', c: '#1F4FC9', fg: '#fff' },
-  { k: 'kosten', label: 'Laufende Mehrkosten Holding', c: '#D0611F', fg: '#fff' }
+  { k: 'kosten', label: 'Laufende Mehrkosten (abziehbar)', c: '#D0611F', fg: '#fff' }
 ];
 function drawUse(sim) {
   const det = sim.years[0].detail, G = det.kg.G;
   $('useTitle').textContent = `Gewinnverwendung in t₀ (Jahr 1, ${state.p.start})`;
   const geh = `GF-Gehalt ${nf(Math.round(det.geh))} € (${state.p.gfgMode === 'automatisch' ? 'automatisch optimiert' : 'manuell'})`;
-  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}; Reihenfolge: Steuern, Konsum, Kapitalzuführung bis q × K aus den eigenen freien Mitteln, Rest in die Kapitalmarktanlage`;
+  const zufTxt = state.p.zuf === 'nur wenn lohnend' ? 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln, sofern ROIₘ die Schwellen-Grenzrendite erreicht' : 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln';
+  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}${state.p.gfgMode === 'automatisch' ? ' für T = ' + sim.years.length : ''}; Reihenfolge: Steuern, laufende Mehrkosten (Betriebsausgabe der op. GmbH), Konsum, ${zufTxt}, Rest in die Kapitalmarktanlage`;
   const pc = (x) => x / G * 100;
   const bar = (b) => CATS.filter((c) => b[c.k] > 0.5).map((c) =>
     `<div style="width:${Math.max(0, pc(b[c.k])).toFixed(2)}%;background:${c.c};color:${c.fg}" title="${c.label}: ${fmtPct(pc(b[c.k]))}">${pc(b[c.k]) >= 7 ? fmtPct(pc(b[c.k])) : ''}</div>`).join('');
@@ -291,7 +308,8 @@ function render() {
   $('kpiD').textContent = fmtEur(last.dV, true);
   $('kpiD').style.color = last.dV >= 0 ? C.blue : '#B4510F';
   $('kpiKlabel').textContent = `Tragbare Einmalkosten bei T = ${n}`;
-  $('kpiK').textContent = fmtEur(Math.max(0, last.dV0 / Math.pow(1 + sim.rNet, n)));
+  $('kpiK').textContent = last.dV0 > 0 ? fmtEur(last.dV0 / last.fE) : 'keine';
+  $('kpiKsub').textContent = last.dV0 > 0 ? 'ΔV vor Einmalkosten, abgezinst auf t₀ mit der privaten Kapitalmarktanlage' : 'Holding liegt schon vor Einmalkosten hinten';
   const sr = schwellenRendite(p, n);
   $('kpiSlabel').textContent = `Schwellen-Grenzrendite bei T = ${n}`;
   $('kpiS').textContent = `${nf(sr.kg, 1)} % · ${nf(sr.h, 1)} %`;
@@ -318,8 +336,13 @@ function render() {
     lastYr = is3D ? draw3D() : draw2D(sim, extra);
   }
   const w = [];
+  if (state.unit === 'pct' && yrs.some((y) => y.VK <= 1000)) w.push('%-Ansicht: V KG ist in einzelnen Jahren nicht positiv, dort ist ΔV in % nicht definiert (Lücke).');
+  if (p.roimMode !== '= ROI' && p.ROIm > p.ROI) w.push(`ROIₘ (${nf(p.ROIm, 1)} %) liegt über ROI (${nf(p.ROI, 1)} %): Zusätzliches Kapital verdient mehr als das bestehende. Das ist bei reifen Unternehmen selten und begünstigt die Holding.`);
+  if (p.zuf === 'nur wenn lohnend' && (!sim.lohntK || !sim.lohntH)) w.push(`Keine Kapitalzuführung ${!sim.lohntK && !sim.lohntH ? 'in beiden Strukturen' : !sim.lohntK ? 'in der KG' : 'in der Holding'}: ROIₘ = ${nf(sim.roiM, 1)} % liegt unter der Schwellen-Grenzrendite.`);
+  if (sim.fehlK || sim.fehlH) w.push(`Fehlbetrag ${sim.fehlK && sim.fehlH ? 'in beiden Strukturen' : sim.fehlK ? 'in der KG' : 'in der Holding'}: Die Kapitalmarktanlage wird negativ und wie ein Kredit zu r_K + ${nf(p.kz, 1)} Pp. verzinst.`);
+  if (sim.gehaltHoch) w.push('GF-Gehalt in einzelnen Jahren über 50 % des Gewinns vor Gehalt (Fremdvergleichsgrenze unterhalb der Gewinnschwelle). vGA-Risiko, wenn der GmbH keine angemessene Verzinsung ihres Kapitals bleibt; Mindestrendite unter „Weitere Annahmen“.');
   if (sim.warnK) w.push('KG: Konsum in einzelnen Jahren nicht aus dem Gewinn nach Steuern gedeckt.');
-  if (sim.warnH) w.push('Holding: Konsum und laufende Kosten in einzelnen Jahren nicht aus dem Jahresüberschuss gedeckt.');
+  if (sim.warnH) w.push('Holding: Konsum in einzelnen Jahren nicht aus dem Jahresüberschuss gedeckt.');
   if (sim.gehaltGekappt) w.push(`GF-Gehalt in einzelnen Jahren auf die Gehaltsgrenze gekappt (${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€).`);
   $('warnings').textContent = w.join(' ');
   const geaendert = PARAMS.filter((d) => d.sec === 'Weitere' && !isDef(d)).length;
