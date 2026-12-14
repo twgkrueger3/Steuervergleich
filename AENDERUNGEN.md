@@ -9,6 +9,8 @@ Tipp: Je konkreter (Datei/Bereich, gewünschtes Verhalten), desto besser das Erg
 
 ## Offen
 
+- [ ] TEST: Am Ende der README.md einen Abschnitt „## Änderungsworkflow" ergänzen mit einem Satz: „Änderungswünsche werden in AENDERUNGEN.md gesammelt und nachts als Pull Request umgesetzt."
+
 <!-- Beispiel:
 - [ ] Eingabefeld für den Gewerbesteuer-Hebesatz ergänzen (Standard 400 %)
 -->
