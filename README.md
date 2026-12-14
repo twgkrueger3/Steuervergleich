@@ -55,3 +55,7 @@ Geprüft werden (29 Prüffälle) unter anderem die ESt-Kontrollwerte (50.000 €
 Einmalig einrichten: Repository → Settings → Pages → Build and deployment → Source: „Deploy from a branch“, Branch: `main`, Ordner: `/ (root)` → Save. Nach ein bis zwei Minuten ist das Dashboard unter `https://twgkrueger3.github.io/Steuervergleich/` erreichbar und wird bei jedem Push auf `main` aktualisiert.
 
 Lokal ansehen: `python3 -m http.server` im Repository starten und `http://localhost:8000` öffnen.
+
+## Änderungsworkflow
+
+Änderungswünsche werden in AENDERUNGEN.md gesammelt und nachts als Pull Request umgesetzt.
