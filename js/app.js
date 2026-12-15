@@ -1,4 +1,4 @@
-import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261214a';
+import { PARAMS, defaults, simulate, simulateSteuereffekt, breakEven, schwellenRendite } from './model.js?v=20261215a';
 
 const C = { blue: '#1F4FC9', orange: '#D0611F', ink: '#15171C', muted: '#5A606B', grid: '#E6E9EE' };
 const state = {
@@ -24,6 +24,24 @@ function fmtVal(d, x) {
   return String(x);
 }
 const effMax = (d) => (state.mx[d.key] !== undefined ? state.mx[d.key] : d.max);
+// Breitester möglicher Text der Wertanzeige (unsichtbarer Platzhalter), damit die Zeile beim Verschieben nicht anders umbricht
+const breiteCache = new Map();
+function breitesterWert(d, auto, locked) {
+  if (locked) return '3. Dimension';
+  const quelle = auto && d.key === 'ROIm' ? PARAMS.find((x) => x.key === 'ROI') : d;
+  const key = `${d.key}|${auto}|${effMax(quelle)}`;
+  if (!breiteCache.has(key)) {
+    let best = '';
+    const n = Math.min(400, Math.round((effMax(quelle) - quelle.min) / quelle.step));
+    for (let i = 0; i <= n; i++) {
+      const v = Math.min(effMax(quelle), quelle.min + i * quelle.step);
+      const t = (auto && d.key === 'ROIm' ? 'gleich ROI: ' : '') + fmtVal(quelle, Math.round(v * 1e6) / 1e6);
+      if (t.length > best.length) best = t;
+    }
+    breiteCache.set(key, best);
+  }
+  return breiteCache.get(key);
+}
 function niceStep(span, n = 5) {
   const raw = span / n, m = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / m;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * m;
@@ -35,8 +53,8 @@ const uf = () => (state.unit === 'pct' ? 1 : 1000);
 
 // ---------- Parameter-Oberfläche ----------
 const NOTES = {
-  'Kapitalzuführung': '„nur wenn lohnend“ (Standard): Jede Struktur führt bis q × K aus ihren freien Mitteln zu, aber nur, wenn ROIₘ ihre Schwellen-Grenzrendite für T_max erreicht; sonst geht alles in die Kapitalmarktanlage. „je Struktur“: Zuführung immer bis q × K. „gleich (min)“: reiner Steuersatzvergleich. Reichen die Mittel nicht für den Konsum, wird das Depot negativ: Fehlbetrag = Kredit zu r_K + Aufschlag, ohne Steuerwirkung.',
-  'GF-Gehalt (Holding)': 'Automatisch: für jeden Zeitraum T das Gehalt, das ΔV(T) maximiert (die Kurve ist die obere Hülle; das Gehalt kann deshalb zwischen T springen, ΔV nicht). Je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02), höchstens das Höchstgehalt und höchstens so viel, dass der GmbH die Mindestrendite auf ihr Kapital bleibt; unterhalb der Gewinnschwelle die Hälfte der Schwelle, höchstens der Gewinn. Sozialversicherung und Vorsorgeaufwendungen sind nicht berücksichtigt.',
+  'Kapitalzuführung': '„nur wenn lohnend“ (Standard): Jede Struktur führt bis q × K aus ihren freien Mitteln zu, aber nur, wenn das ihr Endvermögen bei T_max erhöht (direkter Vergleich: Lauf mit und ohne Zuführung); sonst geht alles in die Kapitalmarktanlage. Die Entscheidung gilt für den ganzen Zeitraum bis T_max. „je Struktur“: Zuführung immer bis q × K, ohne Prüfung. „gleich (min)“: reiner Steuersatzvergleich mit Zuführung in gleicher Höhe, nur wenn sie für beide Strukturen lohnend ist. Reichen die Mittel nicht für den Konsum, wird das Depot negativ: Fehlbetrag = Kredit zu r_K + Aufschlag, ohne Steuerwirkung.',
+  'GF-Gehalt (Holding)': 'Automatisch: für jeden Zeitraum T das Gehalt, das ΔV(T) maximiert (die Kurve ist die obere Hülle; das Gehalt kann deshalb zwischen T springen, ΔV nicht). Je Jahr höchstens 50 % des Gewinns vor Gehalt (Halbteilung, BMF 14.10.2002; BFH I R 24/02), höchstens das Höchstgehalt, höchstens der Gewinn vor Gehalt abzüglich der laufenden Mehrkosten und höchstens so viel, dass der GmbH die Mindestrendite auf ihr Kapital bleibt; unterhalb der Gewinnschwelle die Hälfte der Schwelle, höchstens der Gewinn. Sozialversicherung und Vorsorgeaufwendungen sind nicht berücksichtigt.',
   'Besteuerung von A': 'ESt-Tarif 2026 oder Entwurf ESt-ReformG 2027 (noch nicht verkündet); Ausschüttungen an A mit Abgeltungsteuer oder Teileinkünfteverfahren.',
   'Kapitalmarktanlage und Zeitraum': 'Basiszins (nominal, konstant) für die Vorabpauschale (§ 18 InvStG). Inflation π: Fondsgewinne werden nominal besteuert, der GewSt-Freibetrag (24.500 €) bleibt nominal fest; alle übrigen €-Grenzen (Tarif, Pauschbeträge, Soli-Freigrenze, Gehaltsgrenzen) gelten als real konstant. Das Startjahr bestimmt, ab wann der KSt-Satz nach § 23 KStG sinkt.'
 };
@@ -66,7 +84,7 @@ function buildParams() {
       row.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { state.p[d.key] = b.dataset.opt; refresh(); }));
     } else {
       const id = 'p_' + d.key;
-      row.innerHTML = `<div class="ptop"><label class="plabel" for="${id}">${d.label}${sym}</label><span class="pval"></span></div>
+      row.innerHTML = `<div class="ptop"><label class="plabel" for="${id}">${d.label}${sym}</label><span class="pval"><span class="pv"></span><span class="pv-sizer" aria-hidden="true"></span></span></div>
         <input type="range" id="${id}" min="${d.min}" step="${d.step}">
         <div class="pbot"><span>min ${fmtVal(d, d.min)}</span>
         <label>max <input type="number" step="${d.step}" aria-label="Maximalwert ${d.label}"></label></div>`;
@@ -108,7 +126,8 @@ function syncParams(sim) {
         if (sim.gfgTMax - sim.gfgTMin > 1) txt += ` (je T ${nf(Math.round(sim.gfgTMin / 1000))}–${nf(Math.round(sim.gfgTMax / 1000))} T€)`;
       } else if (sim.gehaltGekappt) txt += ' → ' + spanne;
     } else if (d.key === 'ROIm' && auto) txt = 'gleich ROI: ' + fmtVal(d, state.p.ROI);
-    val.textContent = locked ? '3. Dimension' : txt;
+    val.querySelector('.pv').textContent = locked ? '3. Dimension' : txt;
+    val.querySelector('.pv-sizer').textContent = d.key === 'GfG' ? '' : breitesterWert(d, auto, locked);
     val.classList.toggle('dim', locked || auto);
     if (document.activeElement !== mxIn) mxIn.value = effMax(d);
   });
@@ -265,7 +284,7 @@ function drawUse(sim) {
   const det = sim.years[0].detail, G = det.kg.G;
   $('useTitle').textContent = `Gewinnverwendung in t₀ (Jahr 1, ${state.p.start})`;
   const geh = `GF-Gehalt ${nf(Math.round(det.geh))} € (${state.p.gfgMode === 'automatisch' ? 'automatisch optimiert' : 'manuell'})`;
-  const zufTxt = state.p.zuf === 'nur wenn lohnend' ? 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln, sofern ROIₘ die Schwellen-Grenzrendite erreicht' : 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln';
+  const zufTxt = state.p.zuf === 'nur wenn lohnend' ? 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln, sofern sie das Endvermögen der Struktur bei T_max erhöht' : 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln';
   $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}${state.p.gfgMode === 'automatisch' ? ' für T = ' + sim.years.length : ''}; Reihenfolge: Steuern, laufende Mehrkosten (Betriebsausgabe der op. GmbH), Konsum, ${zufTxt}, Rest in die Kapitalmarktanlage`;
   const pc = (x) => x / G * 100;
   const bar = (b) => CATS.filter((c) => b[c.k] > 0.5).map((c) =>
@@ -330,7 +349,7 @@ function render() {
 
   if (window.Plotly) {
     const extra = {
-      tax: state.showTax && p.zuf !== 'gleich (min)' ? simulate(Object.assign({}, p, { zuf: 'gleich (min)', gfgMode: 'manuell', GfG: sim.p.GfG })) : null,
+      tax: state.showTax && p.zuf !== 'gleich (min)' ? { years: simulateSteuereffekt(p, sim) } : null,
       thes: state.showThes
     };
     lastYr = is3D ? draw3D() : draw2D(sim, extra);
@@ -338,7 +357,8 @@ function render() {
   const w = [];
   if (state.unit === 'pct' && yrs.some((y) => y.VK <= 1000)) w.push('%-Ansicht: V KG ist in einzelnen Jahren nicht positiv, dort ist ΔV in % nicht definiert (Lücke).');
   if (p.roimMode !== '= ROI' && p.ROIm > p.ROI) w.push(`ROIₘ (${nf(p.ROIm, 1)} %) liegt über ROI (${nf(p.ROI, 1)} %): Zusätzliches Kapital verdient mehr als das bestehende. Das ist bei reifen Unternehmen selten und begünstigt die Holding.`);
-  if (p.zuf === 'nur wenn lohnend' && (!sim.lohntK || !sim.lohntH)) w.push(`Keine Kapitalzuführung ${!sim.lohntK && !sim.lohntH ? 'in beiden Strukturen' : !sim.lohntK ? 'in der KG' : 'in der Holding'}: ROIₘ = ${nf(sim.roiM, 1)} % liegt unter der Schwellen-Grenzrendite.`);
+  if (p.zuf === 'nur wenn lohnend' && (!sim.lohntK || !sim.lohntH)) w.push(`Keine Kapitalzuführung ${!sim.lohntK && !sim.lohntH ? 'in beiden Strukturen' : !sim.lohntK ? 'in der KG' : 'in der Holding'}: Sie würde das Endvermögen bei T_max nicht erhöhen (ROIₘ = ${nf(sim.roiM, 1)} %).`);
+  if (p.zuf === 'je Struktur') w.push('Modus „je Struktur“: Die Kapitalzuführung wird hier nicht darauf geprüft, ob sie sich lohnt (immer bis q × K). Bei niedriger Rendite auf zugeführtes Kapital ROIₘ kann der Vorteil der Holding überschätzt sein.');
   if (sim.fehlK || sim.fehlH) w.push(`Fehlbetrag ${sim.fehlK && sim.fehlH ? 'in beiden Strukturen' : sim.fehlK ? 'in der KG' : 'in der Holding'}: Die Kapitalmarktanlage wird negativ und wie ein Kredit zu r_K + ${nf(p.kz, 1)} Pp. verzinst.`);
   if (sim.gehaltHoch) w.push('GF-Gehalt in einzelnen Jahren über 50 % des Gewinns vor Gehalt (Fremdvergleichsgrenze unterhalb der Gewinnschwelle). vGA-Risiko, wenn der GmbH keine angemessene Verzinsung ihres Kapitals bleibt; Mindestrendite unter „Weitere Annahmen“.');
   if (sim.warnK) w.push('KG: Konsum in einzelnen Jahren nicht aus dem Gewinn nach Steuern gedeckt.');

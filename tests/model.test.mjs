@@ -1,7 +1,7 @@
 // Prüffälle aus dem Konzept (Abschnitt Validierung). Ausführen: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG, gehaltsGrenze, depotFaktoren, neuesDepot, depotJahr, depotNetto, schwellenRendite } from '../js/model.js';
+import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG, gehaltsGrenze, depotFaktoren, neuesDepot, depotJahr, depotNetto, schwellenRendite, simulateSteuereffekt } from '../js/model.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b} (± ${tol})`);
 const p0 = defaults();
@@ -114,13 +114,13 @@ test('GF-Gehalt automatisch: Höchstgehalt und Gewinn begrenzen das Gehalt in je
   }
 });
 
-test('Gehaltsgrenze: 50 % des Gewinns, höchstens 280 T€, unter 200 T€ Gewinn Fremdvergleich 100 T€ (höchstens Gewinn)', () => {
+test('Gehaltsgrenze: 50 % des Gewinns, höchstens 280 T€, unter 200 T€ Gewinn Fremdvergleich 100 T€ (höchstens Gewinn − K_lfd)', () => {
   const p = defaults();
   assert.equal(gehaltsGrenze(300000, p), 150000);
   assert.equal(gehaltsGrenze(1000000, p), 280000);
   assert.equal(gehaltsGrenze(200000, p), 100000);
   assert.equal(gehaltsGrenze(150000, p), 100000);
-  assert.equal(gehaltsGrenze(60000, p), 60000);
+  assert.equal(gehaltsGrenze(60000, p), 55000);   // 60 T€ Gewinn − 5 T€ K_lfd (Standard)
   assert.equal(gehaltsGrenze(0, p), 0);
 });
 
@@ -136,7 +136,7 @@ test('ROIₘ standardmäßig gleich ROI; ROI-Regler bei festem G₀ ohne Hebel �
   assert.ok(simulate({ ROI: 2 }).years[19].dV <= simulate({}).years[19].dV + 1);
 });
 
-test('„nur wenn lohnend“: keine Zuführung unter der Schwellen-Grenzrendite (ROIₘ = 0 wirkt wie q = 0)', () => {
+test('„nur wenn lohnend“: keine Zuführung, wenn sie sich nicht lohnt (ROIₘ = 0 wirkt wie q = 0)', () => {
   const a = simulate({ roimMode: 'eigener Wert', ROIm: 0, Tmax: 40 }).years, b = simulate({ q: 0, Tmax: 40 }).years;
   near(a[39].dV, b[39].dV, 1, 'ΔV(40)');
   assert.ok(a.every((y) => y.IK === 0 && y.IH === 0));
@@ -202,6 +202,78 @@ test('Schwellen-Grenzrendite Holding mit § 8b im Vergleichspfad', () => {
 test('Gehaltsgrenze mit Mindestrendite der GmbH', () => {
   const p = Object.assign(defaults(), { mRend: 4 });
   assert.equal(gehaltsGrenze(100000, p, 1250000), 50000);   // 100 T€ − 4 % × 1,25 Mio. €
-  assert.equal(gehaltsGrenze(100000, defaults(), 1250000), 100000);
+  assert.equal(gehaltsGrenze(100000, defaults(), 1250000), 95000);   // 100 T€ − 5 T€ K_lfd
   assert.ok(simulate({ G0: 100000 }).gehaltHoch);
+});
+
+// ---------------- Nächtliche Änderungen 15.12.2026 ----------------
+const endW = (o) => { const s = simulate(o), y = s.years[s.years.length - 1]; return { VK: y.VK, VH: y.VH, s }; };
+
+test('Zuführung „nur wenn lohnend“: gewählter Lauf nie schlechter als mit bzw. ohne Zuführung', () => {
+  const faelle = [{}, { Tmax: 40 }, { ROI: 7.7 }, { ROI: 8, Tmax: 40 }, { ROI: 7.9, Tmax: 40 }, { roimMode: 'eigener Wert', ROIm: 0 },
+    { roimMode: 'eigener Wert', ROIm: 6, Tmax: 30 }, { q: 5, gfgMode: 'manuell', GfG: 70000, Tmax: 40 }, { ROI: 12, C: 120000 }];
+  for (const o of faelle) {
+    const g = endW(o), mit = endW(Object.assign({}, o, { zuf: 'je Struktur' })), ohne = endW(Object.assign({}, o, { q: 0 }));
+    assert.ok(g.VK >= Math.max(mit.VK, ohne.VK) - 1, `${JSON.stringify(o)}: V_KG ${g.VK} < mit ${mit.VK} / ohne ${ohne.VK}`);
+    assert.ok(g.VH >= Math.max(mit.VH, ohne.VH) - 1, `${JSON.stringify(o)}: V_H ${g.VH} < mit ${mit.VH} / ohne ${ohne.VH}`);
+  }
+});
+
+test('Zuführung „nur wenn lohnend“: Kontrollwerte Standard, T_max 40, ROI 8 % (KG führt zu, ΔV(40) ≈ 1,85 Mio. €, T* = 13)', () => {
+  const s = simulate({ Tmax: 40 });
+  assert.ok(s.lohntK && s.lohntH);
+  near(s.years[39].dV, 1855000, 15000, 'ΔV(40)');
+  assert.equal(breakEven(s.years), 13);
+});
+
+test('Zuführung „nur wenn lohnend“: ΔV ändert sich bei ROI-Schritten von 0,1 Pp. (7,5–8,5 %) nicht sprunghaft', () => {
+  for (const Tmax of [20, 40]) {
+    const roi = []; for (let i = 0; i <= 10; i++) roi.push(Math.round(75 + i) / 10);
+    const lauf = (o) => roi.map((x) => endW(Object.assign({ ROI: x, Tmax }, o)));
+    const g = lauf({}), mit = lauf({ zuf: 'je Struktur' }), ohne = lauf({ q: 0 });
+    for (let i = 1; i < roi.length; i++) {
+      // V_KG und V_H sind je das Maximum zweier stetiger Läufe: Schritt höchstens so groß wie der größere Schritt der beiden
+      for (const k of ['VK', 'VH']) {
+        const d = Math.abs(g[i][k] - g[i - 1][k]);
+        const grenze = Math.max(Math.abs(mit[i][k] - mit[i - 1][k]), Math.abs(ohne[i][k] - ohne[i - 1][k]));
+        assert.ok(d <= grenze + 1000, `T_max ${Tmax}, ROI ${roi[i - 1]} → ${roi[i]}: ${k} springt um ${d} (Grenze ${grenze})`);
+      }
+    }
+  }
+  // Frühere Sprünge an der Schwellen-Grenzrendite
+  const dv = (ROI, Tmax) => simulate({ ROI, Tmax }).years[Tmax - 1].dV;
+  assert.ok(Math.abs(dv(7.8, 20) - dv(7.7, 20)) < 5000, 'T_max 20: 7,7 → 7,8 %');
+  assert.ok(Math.abs(dv(8.1, 40) - dv(8.0, 40)) < 20000, 'T_max 40: 8,0 → 8,1 %');
+});
+
+test('Modus „gleich (min)“: Zuführung nur, wenn sie für beide Strukturen lohnend ist', () => {
+  const a = simulate({ zuf: 'gleich (min)', roimMode: 'eigener Wert', ROIm: 0, Tmax: 40 }).years, b = simulate({ zuf: 'gleich (min)', q: 0, Tmax: 40 }).years;
+  assert.ok(a.every((y) => y.IK === 0 && y.IH === 0));
+  near(a[39].dV, b[39].dV, 1, 'ΔV(40)');
+  const c = simulate({ zuf: 'gleich (min)', Tmax: 40 }).years;
+  assert.ok(c.some((y) => y.IK > 0) && c.every((y) => Math.abs(y.IK - y.IH) < 1e-6));
+});
+
+test('Linie „nur Steuereffekt“: bei ROIₘ = 0 nicht über der Hauptkurve, gleiches Gehalt je T', () => {
+  for (const Tmax of [20, 40]) {
+    const o = { roimMode: 'eigener Wert', ROIm: 0, Tmax }, s = simulate(o), l = simulateSteuereffekt(o, s);
+    assert.equal(l.length, Tmax);
+    l.forEach((y, i) => {
+      assert.ok(y.dV <= s.years[i].dV + 1, `T ${i + 1}: Linie ${y.dV} > Hauptkurve ${s.years[i].dV}`);
+      assert.equal(y.gfgT, s.gfgJeT[i]);
+    });
+  }
+  // Standardfall: kein Gehaltseffekt in der Differenz bei kurzen Zeiträumen (beide Strukturen führen gleich zu)
+  const s = simulate({}), l = simulateSteuereffekt({}, s);
+  near(l[4].dV, s.years[4].dV, 1, 'ΔV(5)');
+});
+
+test('Gehaltsgrenze: Gehalt + K_lfd höchstens Gewinn vor Gehalt (kein Verlust der op. GmbH)', () => {
+  const p = Object.assign(defaults(), { Klfd: 30000 });
+  assert.equal(gehaltsGrenze(50000, p), 20000);
+  assert.equal(gehaltsGrenze(20000, p), 0);
+  const s = simulate({ G0: 50000, gfgMode: 'manuell', GfG: 50000, Klfd: 30000 });
+  for (const y of s.years) assert.ok(y.geh + 30000 <= y.GH + 1e-6, `Jahr ${y.t}: Gehalt ${y.geh} + K_lfd > Gewinn ${y.GH}`);
+  const a = simulate({ G0: 50000, Klfd: 30000 });
+  for (const y of a.years) assert.ok(y.geh + 30000 <= y.GH + 1e-6, `automatisch, Jahr ${y.t}`);
 });
