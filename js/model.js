@@ -212,13 +212,15 @@ export function defaults() {
  * darunter wird sie wegen des Fremdvergleichs nicht angewandt: Grenze = 50 % × htGrenze,
  * höchstens der Gewinn (stetiger Übergang). In jedem Fall höchstens GfGmax und höchstens so viel,
  * dass der GmbH die Mindestrendite mRend auf ihr Kapital K bleibt (Fremdvergleich: ein fremder
- * Gesellschafter verlangt eine Verzinsung seines Kapitals).
+ * Gesellschafter verlangt eine Verzinsung seines Kapitals). Außerdem dürfen Gehalt und laufende
+ * Mehrkosten K_lfd zusammen den Gewinn vor Gehalt nicht übersteigen (kein Verlust der op. GmbH).
  */
 export function gehaltsGrenze(G, p, K = 0) {
   const g = Math.max(0, G);
   const halb = g >= p.htGrenze ? 0.5 * g : Math.min(g, 0.5 * p.htGrenze);
   const mind = g - (p.mRend || 0) / 100 * Math.max(0, K);   // Mindestrendite der GmbH auf ihr Kapital
-  return Math.max(0, Math.min(p.GfGmax, halb, mind));
+  const nachKosten = g - Math.max(0, p.Klfd || 0);           // Gehalt + laufende Mehrkosten ≤ Gewinn vor Gehalt
+  return Math.max(0, Math.min(p.GfGmax, halb, mind, nachKosten));
 }
 
 // ---------------------------------------------------------------------------
@@ -245,17 +247,30 @@ export function simulate(pIn) {
   });
 }
 
+/**
+ * Zuführungsentscheidung durch direkten Vergleich: Jede Struktur wird einmal mit und einmal ohne
+ * Kapitalzuführung gerechnet; genommen wird der Lauf mit dem höheren Endvermögen bei T_max
+ * (KG: V_KG, Holding: V_Holding). Die Entscheidung gilt für den ganzen Zeitraum bis T_max.
+ * „je Struktur“: Zuführung immer bis q × K, ohne Prüfung.
+ * „gleich (min)“: Zuführung in gleicher Höhe nur, wenn sie für beide Strukturen lohnend ist.
+ */
 function simKern(p) {
+  if (p.zuf === 'je Struktur') return simLauf(p, true, true);
+  const mit = simLauf(p, true, true), ohne = simLauf(p, false, false);
+  const yM = mit.years[mit.years.length - 1], yO = ohne.years[ohne.years.length - 1];
+  const lohntK = yM.VK >= yO.VK, lohntH = yM.VH >= yO.VH;
+  if (p.zuf === 'gleich (min)') return lohntK && lohntH ? mit : ohne;
+  if (lohntK === lohntH) return lohntK ? mit : ohne;
+  return simLauf(p, lohntK, lohntH);
+}
+
+/** Ein Lauf beider Strukturen; zufK / zufH: ob die KG / die Holding Kapital zuführt. */
+function simLauf(p, zufK, zufH) {
   const roi = p.ROI / 100, q = p.q / 100, r = p.retf / 100, iB = p.iB / 100;
   const roiM = p.roimMode === '= ROI' ? roi : p.ROIm / 100;
   const pi = (p.infl || 0) / 100, kz = (p.kz || 0) / 100;
   const sep = p.zuf !== 'gleich (min)';
-  // „nur wenn lohnend“: eine Struktur führt nur zu, wenn ROI_m ihre Schwellen-Grenzrendite (Horizont T_max) erreicht
-  let lohntK = true, lohntH = true;
-  if (p.zuf === 'nur wenn lohnend') {
-    const sr = schwellenRendite(p, p.Tmax);
-    lohntK = roiM * 100 >= sr.kg; lohntH = roiM * 100 >= sr.h;
-  }
+  const lohntK = zufK, lohntH = zufH;
   const K0 = p.G0 / roi;
   let KK = K0, KH = K0;
   const dK = neuesDepot(), dH = neuesDepot(), dP = neuesDepot();
@@ -303,7 +318,7 @@ function simKern(p) {
       IK = lohntK ? Math.max(0, Math.min(q * KK, freiK)) : 0;
       IH = lohntH ? Math.max(0, Math.min(q * KH, freiH)) : 0;
     } else {
-      IK = IH = Math.max(0, Math.min(q * KK, freiK, freiH));
+      IK = IH = lohntK && lohntH ? Math.max(0, Math.min(q * KK, freiK, freiH)) : 0;
     }
     if (freiK < 0) warnK = true;
     if (freiH < 0) warnH = true;
@@ -364,6 +379,20 @@ function optimiereGfG(pIn) {
   return { gT, lauf };
 }
 
+/**
+ * Linie „nur Steuereffekt“: Zuführung in gleicher Höhe (Modus „gleich (min)“, nur wenn für beide
+ * Strukturen lohnend) mit demselben GF-Gehalt je T wie die Hauptkurve (bei „automatisch“ das Gehalt
+ * der oberen Hülle je T, sonst das manuelle Gehalt). Rückgabe: Jahre t = 1 … T_max.
+ */
+export function simulateSteuereffekt(pIn, sim) {
+  const p = Object.assign(defaults(), pIn, { zuf: 'gleich (min)' });
+  if (p.gfgMode !== 'automatisch') return simKern(p).years;
+  const hs = sim || simulate(pIn);
+  const pm = Object.assign({}, p, { gfgMode: 'manuell' }), cache = new Map();
+  const lauf = (g) => { if (!cache.has(g)) cache.set(g, simKern(Object.assign({}, pm, { GfG: g }))); return cache.get(g); };
+  return hs.gfgJeT.map((g, i) => Object.assign({}, lauf(g).years[i], { gfgT: g }));
+}
+
 /** Optimales GF-Gehalt für T_max (Kompatibilität). */
 export function optimalGfG(pIn) {
   const p = Object.assign(defaults(), pIn);
@@ -380,6 +409,8 @@ export function breakEven(years) {
 /**
  * Schwellen-Grenzrendite: Rendite vor Steuern auf zusätzliches Kapital, ab der Reinvestieren
  * im Unternehmen besser ist als die Kapitalmarktanlage derselben Struktur (Horizont T).
+ * Nur Kennzahl (Näherung mit der Grenzbelastung des 1. Jahres); die Zuführungsentscheidung
+ * im Modell trifft simKern durch den direkten Vergleich mit/ohne Zuführung.
  * Holding: Vergleichspfad = sofortige Ausschüttung an die Holding (§ 8b heute) und Anlage dort;
  * Reinvestitionspfad = Ausschüttung erst bei T (§ 8b dann).
  */
