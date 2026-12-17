@@ -1,4 +1,5 @@
 import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261214a';
+import { buildXlsx } from './export.js?v=20261217a';
 
 const C = { blue: '#1F4FC9', orange: '#D0611F', ink: '#15171C', muted: '#5A606B', grid: '#E6E9EE' };
 const state = {
@@ -354,6 +355,22 @@ function render() {
   drawStufen(sim);
 }
 
+// ---------- Excel-Export ----------
+function exportXlsx() {
+  const p = state.p, sim = simulate(p), auto = p.gfgMode === 'automatisch';
+  const heute = new Date(), d2 = (n) => String(n).padStart(2, '0');
+  const bytes = buildXlsx(p, {
+    gfg: auto ? sim.gfgOpt : p.GfG, gfgAuto: auto,
+    stand: `${d2(heute.getDate())}.${d2(heute.getMonth() + 1)}.${heute.getFullYear()}`
+  });
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Vergleichsrechnung_KG_vs_Holding_${heute.getFullYear()}-${d2(heute.getMonth() + 1)}-${d2(heute.getDate())}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function init() {
   buildParams();
   buildDimChips();
@@ -376,6 +393,7 @@ function init() {
   $('showTax').addEventListener('change', (e) => { state.showTax = e.target.checked; refresh(); });
   $('showThes').addEventListener('change', (e) => { state.showThes = e.target.checked; refresh(); });
   $('reset').addEventListener('click', () => { state.p = defaults(); state.mx = {}; refresh(); });
+  $('exportXlsx').addEventListener('click', exportXlsx);
   const drawer = $('more'), back = $('moreBackdrop'), opener = $('openMore');
   let timer = null;
   const isOpen = () => !drawer.hidden && drawer.classList.contains('open');

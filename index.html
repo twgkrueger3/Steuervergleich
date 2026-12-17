@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261214a">
+<link rel="stylesheet" href="css/style.css?v=20261217a">
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" defer></script>
-<script type="module" src="js/app.js?v=20261214a"></script>
+<script type="module" src="js/app.js?v=20261217a"></script>
 </head>
 <body>
 <main class="wrap">
@@ -26,6 +26,9 @@
         <button type="button" data-view="2D" class="on">2D-Kurve</button>
         <button type="button" data-view="3D">3D-Fläche</button>
       </div>
+      <button type="button" class="icon-btn wide" id="exportXlsx" aria-label="Excel-Export" title="Excel-Export: Jahr-für-Jahr-Rechnung mit den eingestellten Werten (mit Formeln)">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Excel</span>
+      </button>
       <button type="button" class="icon-btn" id="openMore" aria-label="Weitere Annahmen" aria-controls="more" aria-expanded="false" title="Weitere Annahmen">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
         <span class="badge" id="moreBadge" hidden></span>
