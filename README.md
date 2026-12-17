@@ -11,6 +11,7 @@ Interaktives Dashboard zur Frage, ab welchem Anlagezeitraum eine GmbH-Holding-St
 - **Erklärung:** Ein aufklappbarer Kasten oben erklärt den Vergleich, die Annahmen und was nicht enthalten ist.
 - **Parameter:** Alle Regler stehen unter der Grafik. Rechts unter jedem Regler lässt sich der Maximalwert eintragen. Weitere Annahmen öffnen sich über das Icon oben rechts als Seitenleiste: Kapitalzuführung (nur wenn lohnend / je Struktur / gleich), Zinsaufschlag auf Fehlbeträge, GF-Gehalt (automatisch / manuell, Höchstgehalt, Mindestrendite der GmbH, Halbteilung), Veranlagung, ESt-Tarif, Ausschüttung an A, Basiszins der Vorabpauschale, Inflation und Startjahr. Eine Zahl am Icon zeigt, wie viele davon vom Standard abweichen.
 - **Gewinnverwendung in t₀ und Vermögen nach Stufen bei T:** Tabellen unter den Parametern.
+- **Excel-Export:** Die Schaltfläche „Excel“ oben rechts lädt eine .xlsx-Datei mit den eingestellten Werten herunter. Sie rechnet beide Strukturen Jahr für Jahr mit Formeln nach (Blätter KG, Holding, Gewinnverwendung mit Summenkontrolle, Vergleich; Nebenrechnungen TEV und Hilfsrechnungen). Die Eingaben stehen im Blatt „Eingaben“ und lassen sich dort ändern. Abweichung zur Website: Bei „GF-Gehalt automatisch“ rechnet die Datei einen Lauf mit dem für T_max optimalen Gehalt; ΔV(T_max) ist identisch, für kürzere T wählt die Website je T ein eigenes Gehalt.
 
 ## Modell (Kurzfassung)
 
@@ -39,7 +40,9 @@ index.html            Seite
 css/style.css         Gestaltung
 js/model.js           Rechenmodell (reine Funktionen, ohne Browser testbar)
 js/app.js             Oberfläche und Diagramme (Plotly)
+js/export.js          Excel-Export (Formeln, ohne externe Bibliothek)
 tests/model.test.mjs  Prüffälle aus dem Konzept
+tests/export.test.mjs Aufbau der Excel-Datei
 ```
 
 ## Tests
@@ -49,6 +52,8 @@ npm test
 ```
 
 Geprüft werden (29 Prüffälle) unter anderem die ESt-Kontrollwerte (50.000 € → 10.548 €, 300.000 € → 115.529 €), die Grenzbelastung der KG (46,71 %), die Belastung der GmbH bei Thesaurierung (29,83 % / 24,55 %), die Holding inkl. § 8b (30,87 %), die Ausschüttung über die Holding (49,1 % / 45,1 %), die Steuersätze der Kapitalmarktanlage, die Additivität bei q = 0 und r_K = 0 sowie die Gehaltsgrenze; seit dem Review vom 14.12.2026 zusätzlich: ROIₘ-Kopplung, keine Zuführung unter der Schwellen-Grenzrendite, Einmalkosten-Faktor = Depot (5,54 nach 40 Jahren), Monotonie in K_E und K_lfd, Abzug von K_lfd, nominale Besteuerung, GewSt-Freibetrag, Fehlbeträge, anteilige Realisierung, Gehalt optimal je T, Mindestrendite.
+
+**Excel-Export und model.js:** Die Formeln in `js/export.js` bilden `js/model.js` nach. Wer die Rechenlogik in `model.js` ändert, muss die Formeln dort mit anpassen. Abgleich: Datei mit `buildXlsx` erzeugen, in LibreOffice/Excel neu berechnen und V_KG, V_Holding und ΔV je Jahr mit `simulate` (GF-Gehalt manuell = exportiertes Gehalt) vergleichen. Beim Einbau (17.12.2026) stimmten 12 Einstellungen (u. a. TEV, Zusammenveranlagung, Tarif 2027, ROIₘ = 0, „gleich (min)“, „je Struktur“, T_max 40, Fehlbeträge, Mindestrendite) auf unter 1 Cent überein.
 
 ## Veröffentlichung über GitHub Pages
 
