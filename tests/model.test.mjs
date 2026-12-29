@@ -1,7 +1,7 @@
 // Prüffälle aus dem Konzept (Abschnitt Validierung). Ausführen: node --test tests/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG, gehaltsGrenze, depotFaktoren, neuesDepot, depotJahr, depotNetto, schwellenRendite } from '../js/model.js';
+import { est, kgNetto, kapGesSatz, satz8b, KONST, simulate, defaults, breakEven, SATZ_ETF_PRIVAT, satzEtfHolding, optimalGfG, gehaltsGrenze, depotFaktoren, neuesDepot, depotJahr, depotNetto, schwellenRendite, tragbareEinmalkosten } from '../js/model.js';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} statt ${b} (± ${tol})`);
 const p0 = defaults();
@@ -71,9 +71,8 @@ test('Zuführung je Struktur: Holding führt bei hohem q mehr zu als die KG', ()
 });
 
 test('Gewinnverwendung in t₀ summiert sich auf den Gewinn', () => {
-  const d = simulate({}).years[0].detail;
-  for (const s of [d.kg, d.h]) {
-    const summe = s.steuern + s.konsum + s.zufuehrung + s.anlage + s.kosten;
+  for (const s of [{}, { KE: 50000 }, { KE: 400000 }].flatMap((o) => { const d = simulate(o).years[0].detail; return [d.kg, d.h]; })) {
+    const summe = s.steuern + s.konsum + s.zufuehrung + s.anlage + s.kosten + s.einmal;
     near(summe, s.G, 1, 'Summe der Verwendung');
   }
 });
@@ -142,14 +141,40 @@ test('„nur wenn lohnend“: keine Zuführung unter der Schwellen-Grenzrendite 
   assert.ok(a.every((y) => y.IK === 0 && y.IH === 0));
 });
 
-test('Einmalkosten: Aufzinsung wie die private Kapitalmarktanlage mit Steuerstundung', () => {
+test('Faktor der privaten Kapitalmarktanlage mit Steuerstundung', () => {
   const p = defaults(), f = depotFaktoren(Object.assign({}, p, { infl: 0 }), 40);
   const d = neuesDepot(150000);
   for (let t = 1; t <= 40; t++) depotJahr(d, 0.05, 0.032, SATZ_ETF_PRIVAT, 0, 0);
   near(150000 * f[39], depotNetto(d, SATZ_ETF_PRIVAT), 1, 'Faktor = Depot');
   near(f[39], 5.539, 0.01, 'Faktor nach 40 Jahren (Review: 5,54 statt 4,95)');
-  const a = simulate({ Tmax: 40 }).years[39], b = simulate({ Tmax: 40, KE: 150000 }).years[39];
-  near(a.dV - b.dV, 150000 * b.fE, 1, 'ΔV sinkt um K_E × Faktor');
+});
+
+// ---------------- Einmalkosten auf Unternehmensebene (29.12.2026) ----------------
+const man = { gfgMode: 'manuell', GfG: 70000, infl: 0 };
+test('Einmalkosten: Betriebsausgabe der op. GmbH in Jahr 1, Steuer sinkt um den Satz der Kapitalgesellschaft', () => {
+  const a = simulate(man).years[0], b = simulate({ ...man, KE: 50000 }).years[0];
+  // Steuern laut Gewinnverwendung = op. GmbH + Gehalt + § 8b + Ausschüttung; die § 8b-Steuer sinkt mit der kleineren Ausschüttung
+  const s = kapGesSatz(2027, 400), s8 = satz8b(2027, 400);
+  near(a.detail.h.steuern - b.detail.h.steuern, 50000 * s + 50000 * (1 - s) * s8, 1, 'Steuerersparnis');
+  assert.equal(b.abzugKE, 50000);
+  assert.equal(a.VK, b.VK);
+});
+
+test('Einmalkosten über dem Gewinn werden vollständig vorgetragen (real sinkend bei Inflation)', () => {
+  const summe = (o) => simulate({ ...man, KE: 500000, ...o }).years.reduce((x, y) => x + y.abzugKE, 0);
+  near(summe({}), 500000, 1e-6, 'voll abgezogen ohne Inflation');
+  assert.ok(summe({ infl: 2 }) < 500000 && summe({ infl: 2 }) > 480000);
+  const y = simulate({ ...man, KE: 500000 }).years;
+  assert.ok(y[0].abzugKE < 500000 && y[1].abzugKE > 0);
+  assert.ok(simulate({ ...man, KE: 500000 }).warnKE);
+});
+
+test('Tragbare Einmalkosten: ΔV(T_max) = 0', () => {
+  for (const o of [{}, { Tmax: 40 }, { aus: 'TEV' }, { ...man, Tmax: 30 }]) {
+    const K = tragbareEinmalkosten(o), y = simulate({ ...o, KE: K }).years;
+    near(y[y.length - 1].dV, 0, 60, `ΔV bei K_E ${K}`);
+  }
+  assert.equal(tragbareEinmalkosten({ Tmax: 5 }), null);
 });
 
 test('Monotonie: ΔV fällt mit Einmalkosten und laufenden Mehrkosten', () => {

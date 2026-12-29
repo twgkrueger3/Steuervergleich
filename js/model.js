@@ -227,7 +227,7 @@ export function gehaltsGrenze(G, p, K = 0) {
 /**
  * Rechnet beide Strukturen Jahr für Jahr und für jedes T die Vollausschüttung.
  * GF-Gehalt „automatisch“: für jedes T das Gehalt, das ΔV(T) maximiert (Hüllkurve).
- * Rückgabe je Jahr t = 1 … Tmax: V_KG, V_H, ΔV (nach Einmalkosten), Details.
+ * Rückgabe je Jahr t = 1 … Tmax: V_KG, V_H, ΔV (Einmalkosten sind in V_H enthalten), Details.
  */
 export function simulate(pIn) {
   const p = Object.assign(defaults(), pIn);
@@ -237,7 +237,7 @@ export function simulate(pIn) {
   const years = opt.gT.map((g, i) => Object.assign({}, opt.lauf(g).years[i], { gfgT: g }));
   years[0].detail = basis.years[0].detail;
   const warn = {};
-  ['warnK', 'warnH', 'fehlK', 'fehlH', 'gehaltHoch'].forEach((k) => { warn[k] = opt.gT.some((g) => opt.lauf(g)[k]); });
+  ['warnK', 'warnH', 'warnKE', 'fehlK', 'fehlH', 'gehaltHoch'].forEach((k) => { warn[k] = opt.gT.some((g) => opt.lauf(g)[k]); });
   return Object.assign({}, basis, warn, {
     p: Object.assign({}, basis.p, { gfgMode: 'automatisch' }), years,
     gfgOpt: opt.gT[opt.gT.length - 1], gfgJeT: opt.gT,
@@ -258,6 +258,7 @@ function simKern(p) {
   }
   const K0 = p.G0 / roi;
   let KK = K0, KH = K0;
+  let offenKE = p.KE;               // noch nicht steuerlich verrechnete Einmalkosten (real)
   const dK = neuesDepot(), dH = neuesDepot(), dP = neuesDepot();
   const fE = depotFaktoren(p, p.Tmax);
 
@@ -274,7 +275,7 @@ function simKern(p) {
   };
 
   const years = [];
-  let warnK = false, warnH = false, gehaltGekappt = false, gehaltHoch = false;
+  let warnK = false, warnH = false, warnKE = false, gehaltGekappt = false, gehaltHoch = false;
   for (let t = 1; t <= p.Tmax; t++) {
     const jahr = p.start + t - 1;
     const k = kstSatz(jahr), sKap = kapGesSatz(jahr, p.H), s8 = satz8b(jahr, p.H), sEH = satzEtfHolding(jahr, p.H);
@@ -290,11 +291,17 @@ function simKern(p) {
     const { geh, salSteuer, L, U, basisA, DA } = gehaltJahr(GH, KH);
     if (geh < GfG - 0.5) gehaltGekappt = true;
     if (geh > 0.5 * Math.max(0, GH) + 0.5) gehaltHoch = true;
-    const vorSt = GH - geh - p.Klfd;
-    const basisOp = Math.max(0, vorSt);
-    const gstOp = KONST.gewMesszahl * p.H / 100 * Math.floor(basisOp / 100) * 100;
-    const kstOp = k * (1 + KONST.soli) * basisOp;
-    const JU = vorSt - gstOp - kstOp;
+    // Einmalkosten des Wechsels: Zahlung der op. GmbH in Jahr 1, voll abziehbar (KSt, Soli, GewSt). Was den Gewinn
+    // übersteigt, wird vorgetragen (nominal fest → real ÷ (1 + π)) und mit den nächsten Gewinnen verrechnet.
+    const vorSt = GH - geh - p.Klfd;              // Gewinn vor Steuern und vor Einmalkosten
+    const einmal = t === 1 ? p.KE : 0;
+    const gewSt = (b) => KONST.gewMesszahl * p.H / 100 * Math.floor(b / 100) * 100;
+    const kSt = (b) => k * (1 + KONST.soli) * b;
+    const abzugKE = Math.min(offenKE, Math.max(0, vorSt));
+    const basisOp = Math.max(0, vorSt) - abzugKE;
+    offenKE = (offenKE - abzugKE) / (1 + pi);
+    const gstOp = gewSt(basisOp), kstOp = kSt(basisOp);
+    const JU = vorSt - einmal - gstOp - kstOp;
     const freiH = JU - DA.brutto / (1 - s8);
 
     // --- Kapitalzuführung: Konsum zuerst, dann bis q × K aus den eigenen freien Mitteln
@@ -306,7 +313,11 @@ function simKern(p) {
       IK = IH = Math.max(0, Math.min(q * KK, freiK, freiH));
     }
     if (freiK < 0) warnK = true;
-    if (freiH < 0) warnH = true;
+    if (freiH < 0) {
+      // Fehlbetrag nur wegen der Einmalkosten oder schon ohne sie?
+      const b0 = basisOp + abzugKE, ohneKE = freiH + einmal - (gewSt(b0) - gstOp) - (kSt(b0) - kstOp);
+      if (einmal > 0 && ohneKE >= 0) warnKE = true; else warnH = true;
+    }
 
     const DH = JU - IH, S8 = Math.max(0, DH) * s8;
     const einzK = kg.net - p.C - IK;
@@ -323,22 +334,21 @@ function simKern(p) {
     const vorA = KopH * (1 - s8) + etfH;
     const VH = vorA - steuerSchluss(vorA, basisA, p) + etfP;
     const VHthes = KopH + dH.W + etfP;
-    const kE = p.KE * fE[t - 1];      // Einmalkosten: entgangene private Kapitalmarktanlage (Steuerstundung wie im Depot)
 
     years.push({
       t, jahr, GK, GH, IK, IH, KK, KH, geh,
-      VK, VH, VHthes, dV: VH - VK - kE, dV0: VH - VK, dVthes: VHthes - VK - kE, fE: fE[t - 1],
+      VK, VH, VHthes, dV: VH - VK, dVthes: VHthes - VK, abzugKE,
       gebundenK: KopK, gesichertK: etfK, gebundenH: KopH, gesichertH: etfH + etfP,
       detail: t === 1 ? {
-        kg: { G: GK, steuern: kg.gst + kg.est + kg.soli, konsum: p.C, zufuehrung: IK, anlage: einzK, kosten: 0 },
-        h: { G: GH, steuern: (gstOp + kstOp) + salSteuer + S8 + DA.steuer, konsum: p.C, zufuehrung: IH, anlage: einzH + U, kosten: p.Klfd },
+        kg: { G: GK, steuern: kg.gst + kg.est + kg.soli, konsum: p.C, zufuehrung: IK, anlage: einzK, kosten: 0, einmal: 0 },
+        h: { G: GH, steuern: (gstOp + kstOp) + salSteuer + S8 + DA.steuer, konsum: p.C, zufuehrung: IH, anlage: einzH + U, kosten: p.Klfd, einmal },
         satzKap: sKap, geh
       } : null
     });
   }
   return {
     p, years, K0, rNet: Math.pow(fE[fE.length - 1], 1 / p.Tmax) - 1, roiM: roiM * 100,
-    warnK, warnH, fehlK: dK.minW < -0.5, fehlH: Math.min(dH.minW, dP.minW) < -0.5, gehaltGekappt, gehaltHoch, lohntK, lohntH,
+    warnK, warnH, warnKE, fehlK: dK.minW < -0.5, fehlH: Math.min(dH.minW, dP.minW) < -0.5, gehaltGekappt, gehaltHoch, lohntK, lohntH,
     gfgOpt: null, gehMin: Math.min(...years.map((y) => y.geh)), gehMax: Math.max(...years.map((y) => y.geh))
   };
 }
@@ -369,6 +379,27 @@ export function optimalGfG(pIn) {
   const p = Object.assign(defaults(), pIn);
   const o = optimiereGfG(p);
   return o.gT[o.gT.length - 1];
+}
+
+/**
+ * Tragbare Einmalkosten: K_E, bei denen ΔV(T_max) = 0 wird, mit Steuerabzug in der op. GmbH und (bei „automatisch“)
+ * jeweils neu optimiertem GF-Gehalt. Regula falsi (Illinois), auf rund 10 € genau. null = ΔV schon ohne Einmalkosten ≤ 0.
+ */
+export function tragbareEinmalkosten(pIn) {
+  const p = Object.assign(defaults(), pIn);
+  const f = (KE) => { const y = simulate(Object.assign({}, p, { KE })).years; return y[y.length - 1].dV; };
+  let a = 0, fa = f(0);
+  if (fa <= 0) return null;
+  let b = fa, fb = f(b);
+  for (let i = 0; fb > 0 && i < 40; i++) { a = b; fa = fb; b *= 2; fb = f(b); }
+  let seite = 0;
+  for (let i = 0; i < 60 && b - a > 10; i++) {
+    const c = (a * fb - b * fa) / (fb - fa), fc = f(c);
+    if (Math.abs(fc) < 5) return c;
+    if (fc > 0) { a = c; fa = fc; if (seite === 1) fb /= 2; seite = 1; }
+    else { b = c; fb = fc; if (seite === -1) fa /= 2; seite = -1; }
+  }
+  return (a + b) / 2;
 }
 
 /** Erstes T mit ΔV ≥ 0 (Break-even). null = nie. */

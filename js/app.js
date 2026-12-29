@@ -1,5 +1,5 @@
-import { PARAMS, defaults, simulate, breakEven, schwellenRendite } from './model.js?v=20261214a';
-import { buildXlsx } from './export.js?v=20261217a';
+import { PARAMS, defaults, simulate, breakEven, schwellenRendite, tragbareEinmalkosten } from './model.js?v=20261229a';
+import { buildXlsx } from './export.js?v=20261229a';
 
 const C = { blue: '#1F4FC9', orange: '#D0611F', ink: '#15171C', muted: '#5A606B', grid: '#E6E9EE' };
 const state = {
@@ -260,22 +260,23 @@ const CATS = [
   { k: 'konsum', label: 'Konsum aus dem Unternehmen', c: '#F2B84B', fg: '#15171C' },
   { k: 'zufuehrung', label: 'Kapitalzuführung Unternehmen', c: '#9DB8F2', fg: '#15171C' },
   { k: 'anlage', label: 'Kapitalmarktanlage', c: '#1F4FC9', fg: '#fff' },
-  { k: 'kosten', label: 'Laufende Mehrkosten (abziehbar)', c: '#D0611F', fg: '#fff' }
+  { k: 'kosten', label: 'Laufende Mehrkosten (abziehbar)', c: '#D0611F', fg: '#fff' },
+  { k: 'einmal', label: 'Einmalkosten des Wechsels (abziehbar)', c: '#7A3E9D', fg: '#fff' }
 ];
 function drawUse(sim) {
   const det = sim.years[0].detail, G = det.kg.G;
   $('useTitle').textContent = `Gewinnverwendung in t₀ (Jahr 1, ${state.p.start})`;
   const geh = `GF-Gehalt ${nf(Math.round(det.geh))} € (${state.p.gfgMode === 'automatisch' ? 'automatisch optimiert' : 'manuell'})`;
   const zufTxt = state.p.zuf === 'nur wenn lohnend' ? 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln, sofern ROIₘ die Schwellen-Grenzrendite erreicht' : 'Kapitalzuführung bis q × K aus den eigenen freien Mitteln';
-  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}${state.p.gfgMode === 'automatisch' ? ' für T = ' + sim.years.length : ''}; Reihenfolge: Steuern, laufende Mehrkosten (Betriebsausgabe der op. GmbH), Konsum, ${zufTxt}, Rest in die Kapitalmarktanlage`;
+  $('useSub').textContent = `in % des Gewinns vor GF-Gehalt und Steuern G₁ = ${fmtEur(G)}; ${geh}${state.p.gfgMode === 'automatisch' ? ' für T = ' + sim.years.length : ''}; Reihenfolge: Steuern, laufende Mehrkosten und Einmalkosten (Betriebsausgaben der op. GmbH), Konsum, ${zufTxt}, Rest in die Kapitalmarktanlage`;
   const pc = (x) => x / G * 100;
   const bar = (b) => CATS.filter((c) => b[c.k] > 0.5).map((c) =>
     `<div style="width:${Math.max(0, pc(b[c.k])).toFixed(2)}%;background:${c.c};color:${c.fg}" title="${c.label}: ${fmtPct(pc(b[c.k]))}">${pc(b[c.k]) >= 7 ? fmtPct(pc(b[c.k])) : ''}</div>`).join('');
   $('useBars').innerHTML = [['GmbH &amp; Co. KG', det.kg], ['GmbH-Holding', det.h]].map(([n, b]) =>
     `<div class="bar-row"><span class="bar-name">${n}</span><div class="bar">${bar(b)}</div></div>`).join('');
-  const cell = (b, k) => (b[k] > 0.5 ? [fmtPct(pc(b[k])), fmtEur(b[k])] : ['–', '']);
+  const cell = (b, k) => (Math.abs(b[k]) > 0.5 ? [fmtPct(pc(b[k])), fmtEur(b[k])] : ['–', '']);
   $('useTable').innerHTML = `<thead><tr><th>Verwendung</th><th>KG in %</th><th>KG in €</th><th>Holding in %</th><th>Holding in €</th></tr></thead><tbody>` +
-    CATS.filter((c) => det.kg[c.k] > 0.5 || det.h[c.k] > 0.5).map((c) => {
+    CATS.filter((c) => Math.abs(det.kg[c.k]) > 0.5 || Math.abs(det.h[c.k]) > 0.5).map((c) => {
       const a = cell(det.kg, c.k), b = cell(det.h, c.k);
       return `<tr><td><span class="dot" style="background:${c.c}"></span>${c.label}</td><td class="b">${a[0]}</td><td class="m">${a[1]}</td><td class="b">${b[0]}</td><td class="m">${b[1]}</td></tr>`;
     }).join('') + '</tbody>';
@@ -309,8 +310,9 @@ function render() {
   $('kpiD').textContent = fmtEur(last.dV, true);
   $('kpiD').style.color = last.dV >= 0 ? C.blue : '#B4510F';
   $('kpiKlabel').textContent = `Tragbare Einmalkosten bei T = ${n}`;
-  $('kpiK').textContent = last.dV0 > 0 ? fmtEur(last.dV0 / last.fE) : 'keine';
-  $('kpiKsub').textContent = last.dV0 > 0 ? 'ΔV vor Einmalkosten, abgezinst auf t₀ mit der privaten Kapitalmarktanlage' : 'Holding liegt schon vor Einmalkosten hinten';
+  const tragbar = tragbareEinmalkosten(p);
+  $('kpiK').textContent = tragbar !== null ? fmtEur(tragbar) : 'keine';
+  $('kpiKsub').textContent = tragbar !== null ? 'Betrag vor Steuern, bei dem ΔV auf 0 sinkt (abziehbar in der op. GmbH)' : 'Holding liegt schon ohne Einmalkosten hinten';
   const sr = schwellenRendite(p, n);
   $('kpiSlabel').textContent = `Schwellen-Grenzrendite bei T = ${n}`;
   $('kpiS').textContent = `${nf(sr.kg, 1)} % · ${nf(sr.h, 1)} %`;
@@ -344,6 +346,7 @@ function render() {
   if (sim.gehaltHoch) w.push('GF-Gehalt in einzelnen Jahren über 50 % des Gewinns vor Gehalt (Fremdvergleichsgrenze unterhalb der Gewinnschwelle). vGA-Risiko, wenn der GmbH keine angemessene Verzinsung ihres Kapitals bleibt; Mindestrendite unter „Weitere Annahmen“.');
   if (sim.warnK) w.push('KG: Konsum in einzelnen Jahren nicht aus dem Gewinn nach Steuern gedeckt.');
   if (sim.warnH) w.push('Holding: Konsum in einzelnen Jahren nicht aus dem Jahresüberschuss gedeckt.');
+  if (sim.warnKE) w.push('Holding: Die Einmalkosten übersteigen die freien Mittel des 1. Jahres. Der fehlende Betrag wird wie ein Kredit verzinst.');
   if (sim.gehaltGekappt) w.push(`GF-Gehalt in einzelnen Jahren auf die Gehaltsgrenze gekappt (${nf(Math.round(sim.gehMin / 1000))}–${nf(Math.round(sim.gehMax / 1000))} T€).`);
   $('warnings').textContent = w.join(' ');
   const geaendert = PARAMS.filter((d) => d.sec === 'Weitere' && !isDef(d)).length;
@@ -360,7 +363,7 @@ function exportXlsx() {
   const p = state.p, sim = simulate(p), auto = p.gfgMode === 'automatisch';
   const heute = new Date(), d2 = (n) => String(n).padStart(2, '0');
   const bytes = buildXlsx(p, {
-    gfg: auto ? sim.gfgOpt : p.GfG, gfgAuto: auto,
+    gfg: auto ? sim.gfgOpt : p.GfG, gfgAuto: auto, tragbar: tragbareEinmalkosten(p),
     stand: `${d2(heute.getDate())}.${d2(heute.getMonth() + 1)}.${heute.getFullYear()}`
   });
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

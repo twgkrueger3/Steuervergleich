@@ -216,7 +216,7 @@ export function buildWorkbookFiles(p, meta) {
   input('p_zvE', 'Übriges zvE von A', inp.zvE, eur);
   input('p_retf', 'Rendite Kapitalmarktanlage real vor Steuern (r_K)', inp.retf, pct);
   section('Kosten und Zeitraum');
-  input('p_KE', 'Einmalkosten des Wechsels (K_E)', inp.KE, eur);
+  input('p_KE', 'Einmalkosten des Wechsels (K_E)', inp.KE, eur, 'Betriebsausgabe der op. GmbH in Jahr 1, voll abziehbar; Überhang wird vorgetragen');
   input('p_Klfd', 'Laufende Mehrkosten Holding p. a. (K_lfd)', inp.Klfd, eur);
   input('p_Tmax', 'Anlagezeitraum bis (Jahre, 5–40) (T_max)', inp.Tmax, FMT.INT,
     'Die Blätter rechnen immer 40 Jahre; ausgewertet und für die Zuführungsentscheidung genutzt wird T_max. Zeilen nach T_max sind grau.');
@@ -397,10 +397,15 @@ export function buildWorkbookFiles(p, meta) {
     { note: 'Halbteilung ab Gewinn htGrenze, darunter 50 % × htGrenze (höchstens Gewinn); höchstens GfGmax; Mindestrendite der GmbH' });
   H.add('geh', 'GF-Gehalt', 'MIN(MAX(0,p_GfG),{grenze})');
   H.add('kos', 'Laufende Mehrkosten', 'p_Klfd');
-  H.add('vorSt', 'Gewinn vor Steuern', '{G}-{geh}-{kos}');
-  H.add('gstOp', 'Gewerbesteuer op. GmbH', 'k_gewMZ*p_H*INT(MAX(0,{vorSt})/100)*100');
-  H.add('kstOp', 'KSt + Soli op. GmbH', '{kst}*(1+k_soli)*MAX(0,{vorSt})');
-  H.add('JU', 'Jahresüberschuss op. GmbH', '{vorSt}-{gstOp}-{kstOp}');
+  H.add('vorSt', 'Gewinn vor Steuern und Einmalkosten', '{G}-{geh}-{kos}');
+  H.add('ekZ', 'Einmalkosten des Wechsels (Zahlung)', '0', { first: 'p_KE', note: 'Trägt die op. GmbH in Jahr 1, voll abziehbar bei KSt, Soli und GewSt (Annahme)' });
+  H.add('ekV', 'Noch nicht abgezogene Einmalkosten Jahresbeginn (real)', '{ekR@p}/(1+p_infl)', { first: 'p_KE', note: 'Vortrag nominal fest → real ÷ (1 + π) je Jahr' });
+  H.add('ekA', 'Steuerlicher Abzug Einmalkosten', 'MIN({ekV},MAX(0,{vorSt}))', { note: 'Höchstens bis zum Gewinn des Jahres, Rest wird vorgetragen' });
+  H.add('ekR', 'Vortrag Einmalkosten Jahresende', '{ekV}-{ekA}');
+  H.add('basis', 'Bemessungsgrundlage GewSt/KSt', 'MAX(0,{vorSt})-{ekA}');
+  H.add('gstOp', 'Gewerbesteuer op. GmbH', 'k_gewMZ*p_H*INT({basis}/100)*100');
+  H.add('kstOp', 'KSt + Soli op. GmbH', '{kst}*(1+k_soli)*{basis}');
+  H.add('JU', 'Jahresüberschuss op. GmbH', '{vorSt}-{ekZ}-{gstOp}-{kstOp}');
   H.add('zvESal', 'zvE aus Gehalt (− AN-Pauschbetrag)', 'MAX(0,{geh}-k_anP)', { group: 'A: Gehalt und Konsum' });
   estBlock(H, 'e0', 'ohne Gehalt', 'p_zvE', 'A: Gehalt und Konsum');
   estBlock(H, 'e1', 'mit Gehalt', 'p_zvE+{zvESal}', 'A: Gehalt und Konsum');
@@ -450,18 +455,18 @@ export function buildWorkbookFiles(p, meta) {
   // ---- Hilfsrechnungen (Datenzeilen ab 30)
   const XR0 = 30, XRL = XR0 + NJ - 1;
   const X = new Sheet('Hilfsrechnungen', '', XR0);
-  X.ws.set(1, 1, 'Hilfsrechnungen: Zuführungsentscheidung „nur wenn lohnend“ und Einmalkosten-Faktor', S.title);
+  X.ws.set(1, 1, 'Hilfsrechnungen: Zuführungsentscheidung „nur wenn lohnend“', S.title);
   jahr(X);
   X.add('sKap', 'Belastung Kap.-Ges.', '{Holding!sKap}', { fmt: FMT.PCT });
   X.add('s8', 'Satz § 8b', '{Holding!s8}', { fmt: FMT.PCT });
   X.add('sEH', 'Satz Fonds Holding', '{Holding!sEH}', { fmt: FMT.PCT });
-  depot(X, 'f', 'Privates Depot mit 1 € Startwert (Faktor fE, Einmalkosten, Schwelle KG)', 'k_satzPriv', '0', 1, '0');
+  depot(X, 'f', 'Privates Depot mit 1 € Startwert (Schwelle KG)', 'k_satzPriv', '0', 1, '0');
   depot(X, 'g', 'Holding-Depot mit 1 € Startwert (Schwelle Holding)', '{sEH}', '0', 1, '0');
   X.add('wH', 'Reinvestition Holding: ∏(1 + ROIₘ·(1 − Belastung))', '{wH@p}*(1+d_roiM*(1-{sKap}))', { fmt: FMT.NUM, first: '1+d_roiM*(1-{sKap})', group: 'Zuführung Holding' });
   X.specs.forEach((s) => { if (s.fmt === FMT.EUR) s.fmt = FMT.NUM; });
 
   // ---- Vergleich
-  const V = new Sheet('Vergleich', 'Endvermögen von A nach Vollausschüttung bei T = t (wie Website). ΔV = V_Holding − V_KG − Einmalkosten (bewertet mit der entgangenen privaten Anlage).');
+  const V = new Sheet('Vergleich', 'Endvermögen von A nach Vollausschüttung bei T = t (wie Website). ΔV = V_Holding − V_KG; die Einmalkosten sind als Betriebsausgabe der op. GmbH in V_Holding enthalten.');
   jahr(V);
   V.add('gebK', 'KG: gebunden im Unternehmen', '{KG!Kop}', { group: 'Vermögen KG' });
   V.add('gesK', 'KG: Kapitalmarktanlage netto', '{KG!dnet}');
@@ -471,11 +476,8 @@ export function buildWorkbookFiles(p, meta) {
   V.add('stH', 'Steuern auf Schlussausschüttung (§ 8b + A)', '{Holding!Kop}*{Holding!s8}+{Holding!stS}');
   V.add('VH', 'V_Holding (nach Vollausschüttung)', '{Holding!V}');
   V.add('VHt', 'V_Holding thesauriert', '{Holding!Vthes}');
-  V.add('fE', 'Faktor fE (1 € privat angelegt)', '{Hilfsrechnungen!fnet}', { fmt: FMT.NUM, group: 'Vergleich' });
-  V.add('kE', 'Einmalkosten bewertet (K_E × fE)', 'p_KE*{fE}');
-  V.add('dV0', 'ΔV vor Einmalkosten', '{VH}-{VK}');
-  V.add('dV', 'ΔV = V_H − V_KG − K_E·fE', '{VH}-{VK}-{kE}');
-  V.add('dVt', 'ΔV thesauriert', '{VHt}-{VK}-{kE}');
+  V.add('dV', 'ΔV = V_H − V_KG', '{VH}-{VK}', { group: 'Vergleich' });
+  V.add('dVt', 'ΔV thesauriert', '{VHt}-{VK}');
   V.add('dVp', 'ΔV in % von V_KG', 'IF({VK}>0,{dV}/{VK},"")', { fmt: FMT.PCT });
   V.add('be', 'Break-even-Hilfe', 'IF(AND({dV}>=0,{t}<=p_Tmax),{t},999)', { fmt: FMT.INT });
 
@@ -497,10 +499,11 @@ export function buildWorkbookFiles(p, meta) {
   W.add('hAst', 'Steuer auf Ausschüttung an A', '{Holding!DAst}');
   W.add('hSt', 'Steuern gesamt', '{hGst}+{hKst}+{hLst}+{h8b}+{hAst}');
   W.add('hK', 'Laufende Mehrkosten', '{Holding!kos}');
+  W.add('hEk', 'Einmalkosten des Wechsels', '{Holding!ekZ}');
   W.add('hC', 'Konsum', '{Holding!Ccol}');
   W.add('hI', 'Kapitalzuführung', '{Holding!I}');
   W.add('hA', 'Kapitalmarktanlage (Holding + privat)', '{Holding!einz}+{Holding!U}');
-  W.add('hChk', 'Kontrolle (muss 0 sein)', 'ROUND({hG}-{hSt}-{hK}-{hC}-{hI}-{hA},2)', { fmt: FMT.EUR2 });
+  W.add('hChk', 'Kontrolle (muss 0 sein)', 'ROUND({hG}-{hSt}-{hK}-{hEk}-{hC}-{hI}-{hA},2)', { fmt: FMT.EUR2 });
   W.add('hGeh', 'nachrichtlich: GF-Gehalt brutto', '{Holding!geh}', { group: 'nachrichtlich' });
   W.add('hDA', 'nachrichtlich: Ausschüttung an A brutto', '{Holding!DA}');
   W.add('hDH', 'nachrichtlich: Ausschüttung op. GmbH → Holding', '{Holding!DH}');
@@ -553,7 +556,7 @@ export function buildWorkbookFiles(p, meta) {
     ['V_Holding (T_max)', '=' + at('VH'), FMT.EUR],
     ['ΔV (T_max)', '=' + at('dV'), FMT.EUR],
     ['Break-even T* (erstes T mit ΔV ≥ 0)', `=IF(MIN(${cc('be')}${R0}:${cc('be')}${RL})=999,"nie",MIN(${cc('be')}${R0}:${cc('be')}${RL}))`, FMT.INT],
-    ['Tragbare Einmalkosten (ΔV vor K_E ÷ fE)', `=IF(${at('dV0')}>0,${at('dV0')}/${at('fE')},"keine")`, FMT.EUR],
+    ['Tragbare Einmalkosten (Website beim Export)', meta.tragbar > 0 ? Math.round(meta.tragbar) : 'keine', FMT.EUR],
     ['Zuführung KG / Holding (1 = ja)', '=d_zufK&" / "&d_zufH', FMT.GEN]
   ].forEach(([a, f, fmt], i) => {
     vs.set(4 + i, rc, a, f ? {} : S.bold);
@@ -565,10 +568,11 @@ export function buildWorkbookFiles(p, meta) {
   ER.set(1, 1, 'Erläuterungen', S.title);
   ER.widths[1] = 18; ER.widths[2] = 44; ER.widths[3] = 90;
   const txt = [
-    ['Zweck', 'Nachvollziehbare Jahr-für-Jahr-Rechnung des Vergleichsrechners (KG vs. GmbH-Holding) mit den auf der Website eingestellten Werten. Jede Zahl ist eine Formel; Eingaben im Blatt „Eingaben“ ändern alles.'],
+    ['Zweck', 'Nachvollziehbare Jahr-für-Jahr-Rechnung des Vergleichsrechners (KG vs. GmbH-Holding) mit den auf der Website eingestellten Werten. Alle Jahreswerte sind Formeln; Eingaben im Blatt „Eingaben“ ändern alles.'],
     ['Blätter', 'Eingaben → KG, Holding (je Jahr: Gewinn, Steuern je Ebene, Ausschüttungen, Thesaurierung/Zuführung, Kapitalanlage) → Gewinnverwendung (Aufteilung je Jahr mit Summenkontrolle) → Vergleich (Endvermögen, ΔV, Break-even). TEV und Hilfsrechnungen sind Nebenrechnungen.'],
     ['Zeitachse', 'Zeile t = Jahr t (t₀ = Startjahr). „Endvermögen bei T = t“: alles wird am Ende von Jahr t an A ausgeschüttet bzw. verkauft. Einzahlungen in die Kapitalanlage erfolgen zum Jahresende.'],
     ['GF-Gehalt', 'Bei „automatisch“ optimiert die Website das Gehalt je Zeitraum T (obere Hülle). Diese Datei rechnet einen Lauf mit dem für T_max optimalen Gehalt. Bei T = T_max stimmen die Werte mit der Website überein; für kürzere T zeigt die Website teils ein höheres ΔV, weil sie dort ein anderes Gehalt wählt.'],
+    ['Einmalkosten', 'Annahme: Alle Kosten des Wechsels fallen bei der op. GmbH in Jahr 1 an und sind voll abziehbar (KSt, Soli, GewSt). Übersteigen sie den Gewinn, wird der Rest vorgetragen und in den Folgejahren abgezogen. Der Wert „Tragbare Einmalkosten“ im Blatt Vergleich ist der einzige feste Ergebniswert: Er stammt aus der Suche der Website (ΔV = 0 bei T_max) zum Zeitpunkt des Exports und ändert sich nicht mit den Eingaben.'],
     ['Zuführung', '„nur wenn lohnend“ wird wie auf der Website einmal für den ganzen Zeitraum T_max entschieden (Blatt Hilfsrechnungen).'],
     ['Rundung', 'ESt auf volle Euro abgerundet (§ 32a), Gewerbeertrag auf volle 100 € abgerundet; sonst ungerundet.'],
     ['Nicht abgebildet', 'Wie Website: Kirchensteuer, Sparer-Pauschbetrag, Sozialversicherung, § 34a EStG, Verlustjahre, Hallenmiete/Hinzurechnung, Erbschaft-/Schenkungsteuer, Verkauf/Liquidation.'],
